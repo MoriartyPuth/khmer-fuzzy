@@ -127,3 +127,35 @@ describe('searchDocuments', () => {
     expect(searchDocuments([{ pages: 'ភ្នំពេញ។ ភ្នំពេញ។ ភ្នំពេញ។' }], 'phnom penh', { limitPerDocument: 2 })).toHaveLength(2);
   });
 });
+
+describe('pasted paragraphs', () => {
+  const Z = '\u200B';
+  // Facebook-style text: words separated by zero-width spaces.
+  const fb = ['ថ្ងៃនេះ', 'ខ្ញុំ', 'បាន', 'ទៅ', 'ញ៉ាំ', 'បាយ', 'ជាមួយ', 'មិត្តភក្តិ', 'នៅ', 'ផ្សារ', 'ថ្មី', '។'].join(Z);
+  const tg = 'ខ្ញុំចង់កក់បន្ទប់សណ្ឋាគារនៅសៀមរាប ថ្ងៃទី៣ ដល់ថ្ងៃទី៥ ខែមករា។';
+  const news = 'ការប្រឡងនឹងប្រព្រឹត្តទៅនៅថ្ងៃទី២៥ ខែធ្នូ។ លោករដ្ឋមន្ត្រីបានអំពាវនាវឱ្យសិស្សានុសិស្សត្រៀមខ្លួន។';
+  const texts = (t: string, q: string) => findMatches(t, q).map((m) => m.text.replaceAll(Z, ''));
+
+  it('searches across zero-width spaces and keeps them in the highlight', () => {
+    expect(texts(fb, 'phsar thmey')).toEqual(['ផ្សារថ្មី']);
+  });
+
+  it('never cuts a letter cluster in half', () => {
+    expect(texts(fb, 'mitpheak')).toEqual(['មិត្តភក្តិ']);
+  });
+
+  it('finds words whose first consonant was read as the end of the previous word', () => {
+    // ខែមករា is parsed ខែម|ក|រា; the search also tries ខែ|មករា
+    expect(texts(tg, 'makara')).toEqual(['មករា']);
+  });
+
+  it('keeps short Khmer queries strict', () => {
+    expect(texts(news + fb, 'ធ្នូ')).toEqual(['ធ្នូ']);
+    expect(texts(news, 'kep')).toEqual([]);
+  });
+
+  it('accepts a typed final s for the h sound of ស', () => {
+    expect(texts(news, 'sisanusis')).toEqual(['សិស្សានុសិស្ស']);
+  });
+});
+

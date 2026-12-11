@@ -57,6 +57,13 @@ function substitutionCost(a: number, b: number): number {
   return 100;
 }
 
+/** Adding or dropping a vowel is a small change in Khmerglish (kep/kaep, tuk/touk); a consonant is not. */
+const INDEL_VOWEL = 50;
+const INDEL_CONSONANT = 100;
+function indelCost(ch: number): number {
+  return isVowelAscii(ch) ? INDEL_VOWEL : INDEL_CONSONANT;
+}
+
 /**
  * Weighted Levenshtein distance scaled by 100, bounded by `maxScaledCost`.
  * Returns `maxScaledCost + 1` immediately when exceeded.
@@ -64,24 +71,26 @@ function substitutionCost(a: number, b: number): number {
 export function boundedPhoneticDistance(a: string, b: string, maxScaledCost: number): number {
   const m = a.length;
   const n = b.length;
-  if (m === 0) return n * 100 <= maxScaledCost ? n * 100 : maxScaledCost + 1;
-  if (n === 0) return m * 100 <= maxScaledCost ? m * 100 : maxScaledCost + 1;
-  if (Math.abs(m - n) * 100 > maxScaledCost) return maxScaledCost + 1;
+  // Every extra character costs at least a vowel's insertion.
+  if (Math.abs(m - n) * INDEL_VOWEL > maxScaledCost) return maxScaledCost + 1;
 
   ensureDpCapacity(n + 1);
-  for (let j = 0; j <= n; j++) {
-    dpPrev[j] = j * 100;
+  dpPrev[0] = 0;
+  for (let j = 1; j <= n; j++) {
+    dpPrev[j] = dpPrev[j - 1]! + indelCost(b.charCodeAt(j - 1));
   }
+  if (m === 0) return dpPrev[n]! <= maxScaledCost ? dpPrev[n]! : maxScaledCost + 1;
 
   for (let i = 1; i <= m; i++) {
     const ca = a.charCodeAt(i - 1);
-    dpCurr[0] = i * 100;
+    const delCost = indelCost(ca);
+    dpCurr[0] = dpPrev[0]! + delCost;
     let rowMin = dpCurr[0]!;
 
     for (let j = 1; j <= n; j++) {
       const cb = b.charCodeAt(j - 1);
-      const del = dpPrev[j]! + 100;
-      const ins = dpCurr[j - 1]! + 100;
+      const del = dpPrev[j]! + delCost;
+      const ins = dpCurr[j - 1]! + indelCost(cb);
       const sub = dpPrev[j - 1]! + substitutionCost(ca, cb);
       const best = del < ins ? (del < sub ? del : sub) : ins < sub ? ins : sub;
       dpCurr[j] = best;
@@ -179,7 +188,7 @@ export function scoreStringPair(
   let best = 1;
   const maxPhonLen = Math.max(qPhonetic.length, tPhonetic.length);
   const maxPhonCost = Math.floor(maxPhonLen * 100 * Math.min(0.95, threshold + 0.15));
-  const phonLenDiffTooLarge = Math.abs(qPhonetic.length - tPhonetic.length) * 100 > maxPhonCost;
+  const phonLenDiffTooLarge = Math.abs(qPhonetic.length - tPhonetic.length) * INDEL_VOWEL > maxPhonCost;
 
   let skelClose = false;
   if (qSkeleton && tSkeleton) {

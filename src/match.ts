@@ -5,6 +5,7 @@ import {
   skeletonWord,
 } from './phonology.js';
 import {
+  boundedPhoneticDistance,
   computeCharMask,
   popcount32,
   prepareQuery,
@@ -42,6 +43,16 @@ interface Unit {
   end: number;
   /** True when a sentence break (។ ៕ ? ! . newline) sits between this unit and the previous one. */
   breakBefore: boolean;
+  /**
+   * For a Khmer syllable written with a final consonant: the syllable without it
+   * (`head`, ending at `split`) and that consonant read as the start of a word (`tail`).
+   * Khmer has no spaces, so ខែម|ករា may really be ខែ|មករា; windows try both readings.
+   */
+  head?: string;
+  headSkeleton?: string;
+  tail?: string;
+  tailSkeleton?: string;
+  split?: number;
 }
 
 const SENTENCE_BREAK = new Set(['។', '៕', '?', '!', '.', '\n', '\r']);
@@ -59,15 +70,28 @@ function buildUnits(norm: string): Unit[] {
     if (isKhmerPhoneticChar(c)) {
       const runStart = i;
       while (i < norm.length && isKhmerPhoneticChar(norm.charCodeAt(i))) i++;
-      for (const syl of parseKhmerSyllables(norm.slice(runStart, i))) {
+      const run = norm.slice(runStart, i);
+      for (const syl of parseKhmerSyllables(run)) {
         if (!syl.phonetic) continue;
-        units.push({
+        const unit: Unit = {
           phonetic: syl.phonetic,
           skeleton: skeletonWord(syl.phonetic),
           start: runStart + syl.start,
           end: runStart + syl.end,
           breakBefore: pendingBreak,
-        });
+        };
+        if (syl.codaStart !== undefined && syl.codaStart > syl.start) {
+          const head = syl.onset + syl.vowel;
+          const tail = parseKhmerSyllables(run.slice(syl.codaStart, syl.end))[0]?.onset ?? '';
+          if (head && tail) {
+            unit.head = head;
+            unit.headSkeleton = skeletonWord(head);
+            unit.tail = tail;
+            unit.tailSkeleton = skeletonWord(tail);
+            unit.split = runStart + syl.codaStart;
+          }
+        }
+        units.push(unit);
         pendingBreak = false;
       }
       continue;
@@ -96,8 +120,10 @@ interface Candidate {
 
 function collectCandidates(norm: string, units: Unit[], q: PreparedQuery, threshold: number): Candidate[] {
   const out: Candidate[] = [];
-  const qPh = q.joinedPhonetic;
-  const qSk = q.joinedSkeleton;
+  // Doubled letters count once on both sides (ស្ស reads "ss", but people write "s").
+  const single = (s: string): string => s.replace(/([a-z])\1+/g, '$1');
+  const qPh = single(q.joinedPhonetic);
+  const qSk = single(q.joinedSkeleton);
 
   // Exact spelling of the query anywhere (also catches partial Latin words).
   if (q.norm.length >= 2) {
@@ -107,24 +133,55 @@ function collectCandidates(norm: string, units: Unit[], q: PreparedQuery, thresh
   }
   if (!qPh) return out;
 
+  // Two consonants or fewer is weak evidence (ធ្នូ and ធានី are both "t-n"), so short
+  // queries are judged on their whole sound and need a closer match.
+  const shortQuery = qSk.length <= 2;
+  const limit = threshold * Math.min(1, Math.max(0.6, qPh.length / 6));
+
   const maxLen = Math.ceil(qPh.length * 1.6) + 3;
   const minLen = Math.floor(qPh.length * 0.5);
   const qBits = q.maskBits;
   const minShared = qBits >= 3 ? Math.max(2, Math.floor(qBits * (1 - Math.min(0.85, threshold * 1.1)))) : qBits >= 2 ? 1 : 0;
 
+  // Reading a syllable's final consonant as part of the next word is a fallback for when
+  // the parser guessed the word boundary wrong; it must win clearly, not by a hair.
+  const SPLIT_PENALTY = 0.06;
+  const consider = (rawPh: string, rawSk: string, start: number, end: number, splits = 0): void => {
+    if (rawPh.length < minLen || rawPh.length > maxLen) return;
+    if (minShared > 0 && popcount32(computeCharMask(rawSk) & q.mask) < minShared) return;
+    const ph = single(rawPh);
+    let score: number;
+    if (ph === qPh) score = 0.01;
+    else if (shortQuery) {
+      const longest = Math.max(ph.length, qPh.length) * 100;
+      score = boundedPhoneticDistance(qPh, ph, longest) / longest;
+    } else score = scoreStringPair(qPh, qSk, ph, single(rawSk), threshold);
+    score += splits * SPLIT_PENALTY;
+    if (score <= limit) out.push({ start, end, score });
+  };
+
   for (let i = 0; i < units.length; i++) {
-    let ph = '';
-    let sk = '';
-    for (let j = i; j < units.length; j++) {
-      const u = units[j]!;
-      if (j > i && u.breakBefore) break;
-      ph += u.phonetic;
-      sk += u.skeleton;
-      if (ph.length > maxLen) break;
-      if (ph.length < minLen) continue;
-      if (minShared > 0 && popcount32(computeCharMask(sk) & q.mask) < minShared) continue;
-      const score = ph === qPh ? 0.01 : scoreStringPair(qPh, qSk, ph, sk, threshold);
-      if (score <= threshold) out.push({ start: units[i]!.start, end: u.end, score });
+    const first = units[i]!;
+    // Start at the whole first syllable, or only at its final consonant.
+    const starts: [string, string, number][] = [[first.phonetic, first.skeleton, first.start]];
+    if (first.tail) starts.push([first.tail, first.tailSkeleton!, first.split!]);
+
+    for (const [ph0, sk0, start] of starts) {
+      const startSplit = start === first.start ? 0 : 1;
+      let ph = ph0;
+      let sk = sk0;
+      consider(ph, sk, start, first.end, startSplit);
+      if (!startSplit && first.head) consider(first.head, first.headSkeleton!, start, first.split!, 1);
+      for (let j = i + 1; j < units.length; j++) {
+        const u = units[j]!;
+        if (u.breakBefore) break;
+        // End before the last syllable's final consonant, or after the whole syllable.
+        if (u.head) consider(ph + u.head, sk + u.headSkeleton!, start, u.split!, startSplit + 1);
+        ph += u.phonetic;
+        sk += u.skeleton;
+        if (ph.length > maxLen) break;
+        consider(ph, sk, start, u.end, startSplit);
+      }
     }
   }
   return out;
@@ -149,8 +206,10 @@ function toOriginal(original: string, map: number[], c: Candidate): KhmerTextMat
     if (o > end) end = o;
   }
   end += 1;
-  // Include marks that were attached in the original but sit just past the mapped range.
-  while (end < original.length && /\p{M}/u.test(original[end]!)) end++;
+  // Never cut a letter cluster: a vowel sign, sign or subscript belongs with its base.
+  const inCluster = (i: number): boolean => /\p{M}/u.test(original[i]!) || original[i - 1] === '\u17D2';
+  while (start > 0 && inCluster(start)) start--;
+  while (end < original.length && inCluster(end)) end++;
   return { start, end, score: Math.round(c.score * 10000) / 10000, text: original.slice(start, end) };
 }
 

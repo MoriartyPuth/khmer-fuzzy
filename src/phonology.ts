@@ -31,6 +31,12 @@ export interface KhmerSyllable {
   start: number;
   /** Index just past this syllable's last character (`raw === input.slice(start, end)`). */
   end: number;
+  /**
+   * Where the written final consonant starts, when the syllable ends in one
+   * (`input.slice(codaStart, end)`). Khmer has no spaces, so that consonant may really
+   * begin the next word; search uses this to try both readings.
+   */
+  codaStart?: number;
 }
 
 interface ConsonantInfo {
@@ -450,6 +456,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
           phonetic: `${onset}${vowel}ng`,
           start: rawStart,
           end: ngScan.nextIndex,
+          codaStart: onsetScan.nextIndex,
         });
         i = ngScan.nextIndex;
         continue;
@@ -459,6 +466,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
     const isClosedBySign = hasNikahit || onsetScan.attachments.includes(REAHMUK);
 
     let codaHasBantoc = false;
+    let codaStart: number | undefined;
     // Set when the coda comes from a mid-word split; the inherent vowel of such a
     // non-final syllable stays "a" (អក|សរ aksor, អង|គរ angkor), not "o" like final បង bong.
     let isMidWordCoda = false;
@@ -500,6 +508,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
         if (canBeCodaCluster || nextHasBantoc || nextIsRobat) {
           codaCode = nextScan.baseCode;
           codaHasBantoc = nextHasBantoc;
+          if (!nextIsRobat) codaStart = onsetScan.nextIndex;
           coda = nextIsRobat ? '' : (nextInfo?.coda ?? '');
           endIdx = nextScan.nextIndex;
         } else if (
@@ -515,6 +524,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
           !hasExplicitVowel(onsetScan.attachments)
         ) {
           codaCode = nextScan.baseCode;
+          codaStart = onsetScan.nextIndex;
           coda = nextInfo?.coda ?? '';
           endIdx = onsetScan.nextIndex + 1; // stop at the ្ before the subscript
           isMidWordCoda = true;
@@ -541,6 +551,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
       phonetic,
       start: rawStart,
       end: endIdx,
+      ...(codaStart !== undefined && !extraCoda ? { codaStart } : {}),
     });
 
     i = endIdx;
@@ -691,6 +702,9 @@ export function skeletonWord(phoneticWord: string): string {
 
   // Drop non-onset / trailing 'r' (e.g. phsar -> phsa, orkun -> okun)
   s = s.replace(/r(?![aeiou])/g, '');
+
+  // A final ស is pronounced "h" (សិស្ស seh, កាស kah) but often typed "s" (sis, kas).
+  s = s.replace(/([aeiou])s$/, '$1h');
 
   // Preserve leading vowel existence with 'a' placeholder
   const startsWithVowel = /^[aeiou]/.test(s);
