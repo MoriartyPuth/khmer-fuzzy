@@ -2,7 +2,7 @@
 
 Zero-runtime-dependency TypeScript library for **generalized Khmer language processing** and **Khmer Phonetic Fuzzy Search** across Node.js, browsers, Bun, and Deno.
 
-**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Add Word files, slides, spreadsheets, e-books, photos or a news link, and find every place a Khmer word appears, however it's spelled.
+**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Paste Khmer text from Facebook, Telegram, a news site or Word, and find every place a word appears, however it's spelled. Files, web links and photos work too.
 
 ## Features
 
@@ -289,6 +289,7 @@ export async function searchProducts(prisma: any, query: string) {
 ### Normalizer (`khmer-fuzzy/normalizer`)
 - `normalizeKhmer(text, options?)` — NFC, strip zero-width chars, collapse repeated `្`, recompose split vowels `េ+ា -> ោ` and `េ+ី -> ើ`.
 - `khmerRatio(text): number` — Ratio `[0, 1]` of Khmer characters among non-whitespace characters.
+- `normalizeKhmerWithReport(text, options?)` — Same as `normalizeKhmer`, plus `report` counting each fix (`zeroWidth`, `splitVowels`, `swappedMarks`, `shifterOrder`, `subscriptRoOrder`, `repeatedCoeng`, `total`), e.g. to tell people what was cleaned in pasted text.
 - `isKhmer(text, threshold = 0.5): boolean` — Check if text meets the Khmer character ratio threshold.
 
 ### Syllables (`khmer-fuzzy/syllables`)

@@ -9,14 +9,16 @@ export const ZERO_WIDTH_RE = /[​-‍﻿⁠]/g;
  * Khmer spelling fixes, applied in order after NFC and zero-width removal.
  * `normalizeKhmer` and `normalizeWithMap` both use this list, so they always agree.
  */
-export const KHMER_FIX_RULES: readonly (readonly [RegExp, string])[] = [
-  [/្{2,}/g, '្'], // ្្ -> ្
-  [/េា/g, 'ោ'], // េ + ា -> ោ
-  [/េី/g, 'ើ'], // េ + ី -> ើ
-  [/ំា/g, 'ាំ'], // ំ + ា -> ាំ
-  [/ំុ/g, 'ុំ'], // ំ + ុ -> ុំ
-  [/([ា-ៅ])([៉៊])/g, '$2$1'], // register shifter goes before the vowel
-  [/្រ((?:្[ក-អ])+)/g, '$1្រ'], // ្រ after other subscripts (ស្ត្រី, not ស្រ្តី)
+export type KhmerFixKind = 'repeatedCoeng' | 'splitVowels' | 'swappedMarks' | 'shifterOrder' | 'subscriptRoOrder';
+
+export const KHMER_FIX_RULES: readonly (readonly [RegExp, string, KhmerFixKind])[] = [
+  [/\u17D2{2,}/g, '\u17D2', 'repeatedCoeng'], // ្្ -> ្
+  [/\u17C1\u17B6/g, '\u17C4', 'splitVowels'], // េ + ា -> ោ
+  [/\u17C1\u17B8/g, '\u17BE', 'splitVowels'], // េ + ី -> ើ
+  [/\u17C6\u17B6/g, '\u17B6\u17C6', 'swappedMarks'], // ំ + ា -> ាំ
+  [/\u17C6\u17BB/g, '\u17BB\u17C6', 'swappedMarks'], // ំ + ុ -> ុំ
+  [/([\u17B6-\u17C5])([\u17C9\u17CA])/g, '$2$1', 'shifterOrder'], // register shifter goes before the vowel
+  [/\u17D2\u179A((?:\u17D2[\u1780-\u17A2])+)/g, '$1\u17D2\u179A', 'subscriptRoOrder'], // ្រ after other subscripts (ស្ត្រី, not ស្រ្តី)
 ];
 
 /** Text plus, for each of its UTF-16 units, the index of the original unit it came from. */

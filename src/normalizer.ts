@@ -1,4 +1,4 @@
-import { KHMER_FIX_RULES, ZERO_WIDTH_RE } from './textmap.js';
+import { KHMER_FIX_RULES, ZERO_WIDTH_RE, type KhmerFixKind } from './textmap.js';
 
 /**
  * Options for Khmer Unicode normalization.
@@ -45,6 +45,65 @@ export function normalizeKhmer(text: string, options: NormalizeKhmerOptions = {}
   }
 
   return result;
+}
+
+/** How many of each problem `normalizeKhmerWithReport` fixed. */
+export interface KhmerCleanupReport {
+  /** Zero-width spaces and joiners removed (common in text copied from Facebook, Word and the web). */
+  zeroWidth: number;
+  /** Doubled subscript marks (្្) collapsed. */
+  repeatedCoeng: number;
+  /** Vowels typed in two pieces and joined (េ + ា -> ោ, េ + ី -> ើ). */
+  splitVowels: number;
+  /** ំ typed before ា or ុ and put back in order. */
+  swappedMarks: number;
+  /** ៉ or ៊ typed after the vowel and moved before it. */
+  shifterOrder: number;
+  /** ្រ typed before another subscript and moved after it (ស្រ្តី -> ស្ត្រី). */
+  subscriptRoOrder: number;
+  /** All fixes added up. */
+  total: number;
+}
+
+/**
+ * Same cleanup as `normalizeKhmer`, plus a count of what was fixed, so you can tell
+ * people that their pasted text had, say, 40 invisible spaces and 2 misordered marks.
+ *
+ * @example
+ * normalizeKhmerWithReport('ស្រ្តី\u200Bទិញ').report
+ * // { zeroWidth: 1, subscriptRoOrder: 1, total: 2, ... }
+ */
+export function normalizeKhmerWithReport(
+  text: string,
+  options: NormalizeKhmerOptions = {},
+): { text: string; report: KhmerCleanupReport } {
+  const report: KhmerCleanupReport = {
+    zeroWidth: 0,
+    repeatedCoeng: 0,
+    splitVowels: 0,
+    swappedMarks: 0,
+    shifterOrder: 0,
+    subscriptRoOrder: 0,
+    total: 0,
+  };
+  if (!text) return { text: '', report };
+
+  let result = text.normalize('NFC');
+  if (!options.keepZeroWidth) {
+    report.zeroWidth = result.match(ZERO_WIDTH_RE)?.length ?? 0;
+    result = result.replace(ZERO_WIDTH_RE, '');
+  }
+  for (const [pattern, replacement, kind] of KHMER_FIX_RULES) {
+    const n = result.match(pattern)?.length ?? 0;
+    if (n) {
+      report[kind as KhmerFixKind] += n;
+      result = result.replace(pattern, replacement);
+    }
+  }
+  if (options.collapseWhitespace) result = result.replace(WHITESPACE_RUN_RE, ' ').trim();
+  report.total =
+    report.zeroWidth + report.repeatedCoeng + report.splitVowels + report.swappedMarks + report.shifterOrder + report.subscriptRoOrder;
+  return { text: result, report };
 }
 
 /**

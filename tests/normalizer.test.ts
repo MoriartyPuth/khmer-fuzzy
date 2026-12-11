@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isKhmer, khmerRatio, normalizeKhmer } from '../src/normalizer.js';
+import { isKhmer, khmerRatio, normalizeKhmer, normalizeKhmerWithReport } from '../src/normalizer.js';
 
 describe('normalizer', () => {
   it('strips zero-width characters by default', () => {
@@ -46,4 +46,13 @@ describe('normalizer', () => {
     expect(normalizeKhmer('ស្រ្តី')).toBe('ស្ត្រី');
     expect(normalizeKhmer('ស្ត្រី')).toBe('ស្ត្រី');
   });
+
+  it('reports what normalizeKhmerWithReport fixed', () => {
+    const messy = 'ស្រ្តី\u200Bទិញ\u200Bត្រី ក\u17C1\u17B6ះ ច\u17C6\u17B6';
+    const { text, report } = normalizeKhmerWithReport(messy);
+    expect(text).toBe(normalizeKhmer(messy));
+    expect(report).toMatchObject({ zeroWidth: 2, subscriptRoOrder: 1, splitVowels: 1, swappedMarks: 1, total: 5 });
+    expect(normalizeKhmerWithReport('ភ្នំពេញ').report.total).toBe(0);
+  });
 });
+

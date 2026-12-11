@@ -1,5 +1,7 @@
 export {
   normalizeKhmer,
+  normalizeKhmerWithReport,
+  type KhmerCleanupReport,
   khmerRatio,
   isKhmer,
   isKhmerCodePoint,

@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Khmer document search</title>
+    <title>Khmer text search</title>
     <meta
       name="claude:search"
-      content="Search Khmer documents by sound with the khmer-fuzzy library. Add Word, PowerPoint, Excel, EPUB, web pages, emails, pasted text, photos or a news article link, then type Khmer, Khmerglish or English to find every place a word appears, highlighted page by page. Runs in the browser. Clean white interface with a document list, grouped results and a page viewer."
+      content="Paste Khmer text from Facebook, Telegram, news sites or Word and search it by sound with the khmer-fuzzy library. Pasted text is cleaned automatically (invisible spaces, split vowels, misordered marks); type Khmer, Khmerglish or English to find every place a word appears, highlighted. Files, web links and photos (OCR) also work. Clean light and dark search interface with grouped results and a page viewer."
     />
     <script>
       try { const t = localStorage.getItem('khmer-fuzzy-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
@@ -91,7 +91,7 @@
       .formats { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
       .row2 { display: flex; gap: 8px; margin-top: 10px; }
       .row2 .field { flex: 1; }
-      textarea.field { min-height: 120px; resize: vertical; line-height: 1.7; }
+      textarea.field { min-height: 170px; resize: vertical; line-height: 1.7; }
       .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
       .progress { font-size: 14px; color: var(--blue); margin: 10px 0 0; }
       .progress.err { color: var(--o); }
@@ -143,6 +143,7 @@
       .viewer { position: sticky; top: 76px; }
       .vhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
       .vhead .vname { overflow-wrap: anywhere; color: var(--ink); font-weight: 500; }
+      .vtools { display: flex; gap: 6px; align-items: center; flex: none; }
       .vhead select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; background: var(--bg); }
       .vbody { position: relative; padding: 16px 18px; max-height: 580px; overflow-y: auto; font-size: 17px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
       .vbody mark.cur { background: var(--blue); color: var(--on-blue); }
@@ -192,7 +193,7 @@
       <div class="wrap bar">
         <div class="brand">khmer-fuzzy <span>ស្វែងរកតាមសំឡេង</span></div>
         <nav aria-label="Sections">
-          <a href="#search" data-tab="search">Search documents</a>
+          <a href="#search" data-tab="search">Search text</a>
           <a href="#how" data-tab="how">How it works</a>
         </nav>
         <div class="hdr-actions">
@@ -208,17 +209,25 @@
     <main class="wrap">
       <!-- Search documents -->
       <section id="tab-search">
-        <h1>Search Khmer documents by sound</h1>
-        <p class="sub">Add files, pasted text or a news link, then type a word in Khmer, Khmerglish or English. Every place it appears is highlighted, even when it's spelled differently.</p>
+        <h1>Search Khmer text by sound</h1>
+        <p class="sub">Paste Khmer text from anywhere: a Facebook post, a Telegram message, a news article, a Word document. It's cleaned up automatically, then type a word in Khmer, Khmerglish or English to find every place it appears, even when it's spelled differently.</p>
 
         <div class="sources">
           <div class="card">
             <div class="modes" role="tablist" aria-label="Add a document">
-              <button type="button" role="tab" id="mode-files" aria-selected="true" aria-controls="pane-files">Files</button>
+              <button type="button" role="tab" id="mode-paste" aria-selected="true" aria-controls="pane-paste">Paste text</button>
+              <button type="button" role="tab" id="mode-files" aria-selected="false" aria-controls="pane-files">Files</button>
               <button type="button" role="tab" id="mode-link" aria-selected="false" aria-controls="pane-link">Web link</button>
-              <button type="button" role="tab" id="mode-paste" aria-selected="false" aria-controls="pane-paste">Paste text</button>
             </div>
-            <div class="pane" id="pane-files" role="tabpanel" aria-labelledby="mode-files">
+            <div class="pane" id="pane-paste" role="tabpanel" aria-labelledby="mode-paste">
+              <textarea class="field" id="paste" placeholder="Paste Khmer text here (Ctrl+V or ⌘V). It's added as soon as you paste." aria-label="Text to add"></textarea>
+              <p class="hint">Invisible spaces, vowels typed in two pieces and marks in the wrong order are fixed automatically. Typing instead? Use <b>Add text</b>.</p>
+              <div class="row2">
+                <input class="field" id="paste-name" placeholder="Name (optional)" aria-label="Name for the pasted text" />
+                <button class="btn" id="paste-go" type="button">Add text</button>
+              </div>
+            </div>
+            <div class="pane" id="pane-files" role="tabpanel" aria-labelledby="mode-files" hidden>
               <div class="drop" id="drop">
                 <p><b>Drop files here</b>, or choose them. They are read in this browser and never uploaded.</p>
                 <label class="btn" for="file" style="cursor: pointer">Choose files</label>
@@ -233,13 +242,6 @@
                 <button class="btn" id="url-go" type="button">Import</button>
               </div>
               <p class="hint">The page is fetched through this site's reader and the article text is kept; menus and ads are dropped. Try <button type="button" class="linkbtn" id="url-example" style="padding: 0; color: var(--blue)">ភ្នំពេញ on Khmer Wikipedia</button>.</p>
-            </div>
-            <div class="pane" id="pane-paste" role="tabpanel" aria-labelledby="mode-paste" hidden>
-              <textarea class="field" id="paste" placeholder="Paste Khmer text from a post, message or email…" aria-label="Text to add"></textarea>
-              <div class="row2">
-                <input class="field" id="paste-name" placeholder="Name (optional)" aria-label="Name for the pasted text" />
-                <button class="btn" id="paste-go" type="button">Add text</button>
-              </div>
             </div>
             <div class="pane" style="padding-top: 0"><div class="progress" id="progress" role="status" hidden></div></div>
           </div>
@@ -268,7 +270,7 @@
         <div class="results">
           <div class="card"><ul class="hits" id="hits" aria-live="polite"></ul></div>
           <div class="card viewer">
-            <div class="vhead"><span class="vname" id="vname"></span><select id="vpage" aria-label="Page"></select></div>
+            <div class="vhead"><span class="vname" id="vname"></span><span class="vtools"><button class="linkbtn" id="copy-clean" type="button">Copy cleaned text</button><select id="vpage" aria-label="Page"></select></span></div>
             <div class="warn" id="vwarn" hidden></div>
             <div class="vbody" id="vbody"></div>
           </div>
@@ -314,7 +316,7 @@ for (const hit of hits) {
 
     <script type="module">
       import {
-        checkExtractedKhmer, formatRiel, highlight, khmerRatio, normalizeKhmer, numberToWords,
+        checkExtractedKhmer, formatRiel, highlight, khmerRatio, normalizeKhmer, normalizeKhmerWithReport, numberToWords,
         parseKhmerSyllables, searchDocuments, splitClusters, toArabicDigits, toPhonetic, toSkeleton,
       } from '../dist/index.js';
 
@@ -376,8 +378,18 @@ for (const hit of hits) {
         const unitName = (doc) => doc.unit ?? 'Page';
         const where = (doc, p) => (doc.pages.length > 1 || doc.unit ? `${unitName(doc)} ${p + 1}` : '');
 
+        function cleanupSummary(r) {
+          const parts = [];
+          if (r.zeroWidth) parts.push(`${r.zeroWidth} invisible ${r.zeroWidth === 1 ? 'space' : 'spaces'}`);
+          if (r.splitVowels) parts.push(`${r.splitVowels} split ${r.splitVowels === 1 ? 'vowel' : 'vowels'}`);
+          const order = r.swappedMarks + r.shifterOrder + r.subscriptRoOrder + r.repeatedCoeng;
+          if (order) parts.push(`${order} ${order === 1 ? 'mark' : 'marks'} out of order`);
+          return parts.join(', ');
+        }
+
         function addDoc(doc) {
           const text = doc.pages.join('\n');
+          doc.cleanup = cleanupSummary(normalizeKhmerWithReport(text).report);
           doc.id = nextId++;
           doc.chars = text.length;
           doc.check = doc.chars === 0 ? 'empty' : checkExtractedKhmer(text);
@@ -398,6 +410,7 @@ for (const hit of hits) {
                   `${d.chars.toLocaleString('en-US')} characters`,
                   d.chars ? `${d.khmer}% Khmer` : '',
                   d.ocr ? 'read with OCR' : '',
+                  d.cleanup ? `fixed ${d.cleanup}` : '',
                 ].filter(Boolean).join(', ');
                 const flag = d.check === 'empty' ? ' <span class="bad">no text</span>' : d.check === 'suspect' ? ' <span class="bad">damaged Khmer</span>' : '';
                 const name = d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.name)}</a>` : esc(d.name);
@@ -473,6 +486,7 @@ for (const hit of hits) {
         function drawViewer() {
           const doc = docs.find((d) => d.id === view.docId);
           const body = $('vbody');
+          $('copy-clean').hidden = !doc;
           if (!doc) { $('vname').textContent = ''; $('vpage').innerHTML = ''; $('vpage').hidden = true; $('vwarn').hidden = true; body.innerHTML = '<span style="color:var(--muted)">Pick a result to see it in its page.</span>'; return; }
           $('vname').textContent = doc.name;
           $('vpage').hidden = doc.pages.length < 2;
@@ -492,6 +506,18 @@ for (const hit of hits) {
           body.scrollTop = mark ? Math.max(0, mark.offsetTop - body.clientHeight / 2) : 0;
         }
 
+        $('copy-clean').addEventListener('click', async () => {
+          const doc = docs.find((d) => d.id === view.docId);
+          if (!doc) return;
+          const b = $('copy-clean');
+          try {
+            await navigator.clipboard.writeText(doc.pages.map((p) => normalizeKhmer(p)).join('\n\n'));
+            b.textContent = 'Copied';
+          } catch {
+            b.textContent = 'Copy failed';
+          }
+          setTimeout(() => { b.textContent = 'Copy cleaned text'; }, 1500);
+        });
         $('hits').addEventListener('click', (e) => { const li = e.target.closest('.hit'); if (li) select(Number(li.dataset.i), false); });
         $('vbody').addEventListener('click', (e) => { const m = e.target.closest('mark[data-hit]'); if (m) select(Number(m.dataset.hit)); });
         $('vpage').addEventListener('change', (e) => {
@@ -502,7 +528,7 @@ for (const hit of hits) {
         q.addEventListener('input', debounce(runSearch, 120));
         $('q-clear').addEventListener('click', () => { q.value = ''; q.focus(); runSearch(); });
         $('tol').addEventListener('input', (e) => { tol = Number(e.target.value); $('tol-out').textContent = tol.toFixed(2); runSearch(); });
-        chips($('presets'), [['phnom penh', 'Khmerglish'], ['pnom pen', 'misspelt'], ['kampong cham', ''], ['num banh chok', ''], ['calmette', 'English'], ['ម្រេចកំពត', 'Khmer'], ['bon om touk', 'festival']], (v) => { q.value = v; runSearch(); });
+        chips($('presets'), [['phnom penh', 'Khmerglish'], ['pnom pen', 'misspelt'], ['phsar thmey', ''], ['kampot', ''], ['siem reap', ''], ['makara', ''], ['orkun', ''], ['bon om touk', 'festival']], (v) => { q.value = v; runSearch(); });
 
         /* ---------- Progress ---------- */
         function progress(msg, isError = false) {
@@ -771,15 +797,26 @@ for (const hit of hits) {
         $('url-go').addEventListener('click', () => importUrl($('url').value));
         $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') importUrl($('url').value); });
         $('url-example').addEventListener('click', () => { $('url').value = 'https://km.wikipedia.org/wiki/ភ្នំពេញ'; importUrl($('url').value); });
-        $('paste-go').addEventListener('click', () => {
-          const text = $('paste').value;
+        function addPasted(text) {
           if (!text.trim()) { progress('Paste some text first.', true); return; }
-          const name = $('paste-name').value.trim() || `Pasted text ${docs.filter((d) => d.kind === 'paste').length + 1}`;
-          addDoc({ name, kind: 'paste', pages: [text], unit: null });
-          $('paste').value = ''; $('paste-name').value = ''; progress('');
+          const firstLine = normalizeKhmer(text).trim().split('\n')[0].replace(/\s+/g, ' ');
+          const name = $('paste-name').value.trim() || (firstLine.length > 48 ? `${firstLine.slice(0, 48)}…` : firstLine) || 'Pasted text';
+          const doc = addDoc({ name, kind: 'paste', pages: [text], unit: null });
+          $('paste').value = ''; $('paste-name').value = '';
+          progress(doc.cleanup ? `Added “${name}”. Fixed ${doc.cleanup}.` : `Added “${name}”.`);
+          if (!q.value.trim()) { view = { docId: doc.id, page: 0 }; drawViewer(); }
+        }
+        $('paste-go').addEventListener('click', () => addPasted($('paste').value));
+        // Pasting into the empty box adds the text straight away.
+        $('paste').addEventListener('paste', (e) => {
+          if ($('paste').value.trim()) return;
+          const text = e.clipboardData?.getData('text/plain') ?? '';
+          if (!text.trim()) return;
+          e.preventDefault();
+          addPasted(text);
         });
 
-        const modes = ['files', 'link', 'paste'];
+        const modes = ['paste', 'files', 'link'];
         modes.forEach((m) => $(`mode-${m}`).addEventListener('click', () => {
           modes.forEach((n) => { $(`mode-${n}`).setAttribute('aria-selected', String(n === m)); $(`pane-${n}`).hidden = n !== m; });
           if (m === 'link') $('url').focus();
@@ -794,14 +831,16 @@ for (const hit of hits) {
           pages: ['បុណ្យអុំទូកឆ្នាំនេះទាក់ទាញភ្ញៀវទេសចរយ៉ាងច្រើន\n\nភ្នំពេញ ៖ ព្រះរាជពិធីបុណ្យអុំទូក បណ្តែតប្រទីប និងសំពះព្រះខែ អកអំបុក ត្រូវបានប្រារព្ធឡើងយ៉ាងអធិកអធមនៅមុខព្រះបរមរាជវាំង។ ទូកងជាងបីរយគ្រឿង មកពីគ្រប់ខេត្តទូទាំងប្រទេស បានចូលរួមប្រណាំងនៅលើទន្លេសាប។\n\nប្រជាពលរដ្ឋជាច្រើនមកពីខេត្តកំពង់ចាម ព្រៃវែង និងតាកែវ បានធ្វើដំណើរមករាជធានីភ្នំពេញ ដើម្បីទស្សនាការប្រណាំងទូក។ ឈ្មួញលក់នំបញ្ចុក អំបុក និងកាហ្វេទឹកដោះគោ និយាយថា ការលក់ដូរឆ្នាំនេះល្អជាងឆ្នាំមុន។\n\nអាជ្ញាធររាជធានីភ្នំពេញបានដាក់កម្លាំងសមត្ថកិច្ចជាងប្រាំពាន់នាក់ ដើម្បីរក្សាសន្តិសុខ។ មន្ទីរពេទ្យកាល់ម៉ែត និងមន្ទីរពេទ្យកុមារជាតិ បានត្រៀមក្រុមគ្រូពេទ្យសម្រាប់ករណីបន្ទាន់។\n\nThe Water Festival (Bon Om Touk) drew large crowds to the riverside in Phnom Penh, with boat teams from every province.'],
         });
         addDoc({
-          name: 'Sample report (3 pages)',
-          kind: 'docx',
-          unit: 'Page',
-          pages: [
-            'ដំណើរកម្សាន្តនៅខេត្តសៀមរាប\n\nកាលពីសប្តាហ៍មុន ខ្ញុំបានធ្វើដំណើរទៅខេត្តសៀមរាបជាមួយគ្រួសារ។ យើងបានទៅលេងប្រាសាទអង្គរវត្ត និងប្រាសាទបាយ័ន។ ពេលព្រឹក យើងញ៉ាំនំបញ្ចុកនៅផ្សារចាស់ ហើយពេលល្ងាចយើងញ៉ាំអាម៉ុកត្រី។\n\nWe also took a tuk-tuk to Angkor Wat at sunrise, then drove back to Phnom Penh.',
-            'សេចក្តីជូនដំណឹងពីក្រសួងសុខាភិបាល\n\nក្រសួងសុខាភិបាលបានប្រកាសថា មន្ទីរពេទ្យកាល់ម៉ែតនឹងបើកផ្នែកថ្មីសម្រាប់កុមារ។ អ្នកជំងឺអាចទាក់ទងតាមទូរស័ព្ទ ឬមកដោយផ្ទាល់នៅរាជធានីភ្នំពេញ។ មន្ទីរពេទ្យបើកពីម៉ោង ៧ ព្រឹក ដល់ម៉ោង ៥ ល្ងាច។\n\nCalmette Hospital is on Monivong Boulevard in Phnom Penh.',
-            'តម្លៃកសិផលប្រចាំខែ\n\nតម្លៃអង្ករនៅខេត្តបាត់ដំបងបានកើនឡើងក្នុងខែនេះ។ កសិករជាច្រើនសង្ឃឹមថា ទឹកភ្លៀងនឹងល្អសម្រាប់រដូវប្រមូលផលខាងមុខ។ ម្រេចកំពតនៅតែមានតម្លៃខ្ពស់នៅផ្សារថ្មី ហើយត្រូវបាននាំចេញទៅបរទេស។',
-          ],
+          name: 'Sample Facebook post (with invisible spaces)',
+          kind: 'paste',
+          unit: null,
+          pages: ['ថ្ងៃនេះ\u200Bខ្ញុំ\u200Bបាន\u200Bទៅ\u200Bញ៉ាំ\u200Bនំបញ្ចុក\u200Bជាមួយ\u200Bមិត្តភក្តិ\u200Bនៅ\u200Bផ្សារ\u200Bថ្មី\u200B។\u200Bម្ហូប\u200Bឆ្ងាញ់\u200Bណាស់\u200B!\u200Bស្អែក\u200Bយើង\u200Bនឹង\u200Bទៅ\u200Bលេង\u200Bខេត្ត\u200Bកំពត\u200Bនិង\u200Bកែប\u200Bទិញ\u200Bម្រេច\u200Bកំពត\u200B។\n\nស្រ្តី\u200Bលក់\u200Bនំ\u200Bនៅ\u200Bផ្សារ\u200Bនិយាយ\u200Bថា\u200Bភ្ញៀវ\u200Bច្រើន\u200Bណាស់\u200Bថ្ងៃ\u200Bនេះ។'],
+        });
+        addDoc({
+          name: 'Sample Telegram message',
+          kind: 'paste',
+          unit: null,
+          pages: ['សួស្តីបង! ខ្ញុំចង់កក់បន្ទប់សណ្ឋាគារនៅសៀមរាប ២យប់ ពីថ្ងៃទី៣ ដល់ថ្ងៃទី៥ ខែមករា។ តម្លៃប៉ុន្មានដែរបង? បើមានឡានដឹកពីព្រលានយន្តហោះ សូមប្រាប់ខ្ញុំផង។ អរគុណច្រើនបង🙏'],
         });
 
         /* ---------- How it works ---------- */
