@@ -37,7 +37,7 @@ for (const [from, to] of swaps) {
 }
 writeFileSync(join(out, 'index.html'), html);
 cpSync(lib, join(out, 'khmer-fuzzy.js'));
-for (const f of ['sample-khmer.docx', 'sample-khmer.pdf']) {
+for (const f of ['sample-khmer.docx']) {
   cpSync(join(root, 'tests', 'fixtures', f), join(out, 'samples', f));
 }
 writeFileSync(join(out, '.nojekyll'), '');

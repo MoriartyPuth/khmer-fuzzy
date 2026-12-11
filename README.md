@@ -2,7 +2,7 @@
 
 Zero-runtime-dependency TypeScript library for **generalized Khmer language processing** and **Khmer Phonetic Fuzzy Search** across Node.js, browsers, Bun, and Deno.
 
-**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Add PDFs, Word files, slides, spreadsheets, e-books, photos or a news link, and find every place a Khmer word appears, however it's spelled.
+**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Add Word files, slides, spreadsheets, e-books, photos or a news link, and find every place a Khmer word appears, however it's spelled.
 
 ## Features
 
@@ -148,7 +148,7 @@ hits[0].document.name; // 'report.pdf'
 hits[0].page;          // 0-based page in that document
 ```
 
-The demo does exactly this in the browser. It reads PDF, Word, PowerPoint, Excel, OpenDocument, EPUB, HTML, email, subtitles and RTF, and uses OCR (Tesseract) for photos and scanned PDFs. Files never leave the browser.
+The demo does exactly this in the browser. It reads Word, PowerPoint, Excel, OpenDocument, EPUB, HTML, email, subtitles and RTF, and uses OCR (Tesseract) for photos and screenshots. It deliberately leaves out PDF: most Khmer PDFs carry damaged text (see the note above), so results would be unreliable. Files never leave the browser.
 
 > **About Khmer PDFs.** Word files and plain text search reliably. Many Khmer PDFs don't: files typed in legacy fonts such as Limon contain Latin letters underneath, and PDFs made from some fonts store vowel signs and subscripts out of order or drop them entirely. `checkExtractedKhmer` detects both so you can warn people instead of silently returning nothing. Scanned PDFs have no text at all and need OCR first.
 

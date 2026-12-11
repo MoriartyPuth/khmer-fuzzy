@@ -6,7 +6,7 @@
     <title>Khmer document search</title>
     <meta
       name="claude:search"
-      content="Search Khmer documents by sound with the khmer-fuzzy library. Add PDF, Word, PowerPoint, Excel, EPUB, web pages, emails, pasted text, photos or a news article link, then type Khmer, Khmerglish or English to find every place a word appears, highlighted page by page. Runs in the browser. Clean white interface with a document list, grouped results and a page viewer."
+      content="Search Khmer documents by sound with the khmer-fuzzy library. Add Word, PowerPoint, Excel, EPUB, web pages, emails, pasted text, photos or a news article link, then type Khmer, Khmerglish or English to find every place a word appears, highlighted page by page. Runs in the browser. Clean white interface with a document list, grouped results and a page viewer."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -100,7 +100,6 @@
       .doc .acts { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: 2px; }
       .doc .x { border: 0; background: none; color: var(--muted); width: 30px; height: 30px; border-radius: 6px; }
       .doc .x:hover { background: var(--soft); color: var(--ink); }
-      .doc .ocr { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; font-size: 13px; padding: 2px 8px; color: var(--blue); white-space: nowrap; }
       .empty { padding: 24px 16px; color: var(--muted); }
 
       /* Search */
@@ -209,12 +208,12 @@
               <div class="drop" id="drop">
                 <p><b>Drop files here</b>, or choose them. They are read in this browser and never uploaded.</p>
                 <label class="btn" for="file" style="cursor: pointer">Choose files</label>
-                <input id="file" type="file" multiple hidden accept=".pdf,.docx,.pptx,.xlsx,.odt,.odp,.ods,.epub,.html,.htm,.xhtml,.txt,.md,.csv,.json,.srt,.vtt,.eml,.rtf,.png,.jpg,.jpeg,.webp,.bmp,.gif" />
+                <input id="file" type="file" multiple hidden accept=".docx,.pptx,.xlsx,.odt,.odp,.ods,.epub,.html,.htm,.xhtml,.txt,.md,.csv,.json,.srt,.vtt,.eml,.rtf,.png,.jpg,.jpeg,.webp,.bmp,.gif" />
               </div>
-              <p class="formats">PDF, Word, PowerPoint, Excel, OpenDocument, EPUB, web pages, text, subtitles, email and RTF. Photos and scanned PDFs are read with OCR. No Khmer file to hand? Try our sample <a href="../tests/fixtures/sample-khmer.docx" download>Word file</a> or <a href="../tests/fixtures/sample-khmer.pdf" download>PDF</a>.</p>
+              <p class="formats">Word, PowerPoint, Excel, OpenDocument, EPUB, web pages, text, subtitles, email and RTF. Photos and screenshots are read with OCR. PDFs aren't supported, because their Khmer text is usually damaged. No Khmer file to hand? Try our sample <a href="../tests/fixtures/sample-khmer.docx" download>Word file</a>.</p>
             </div>
             <div class="pane" id="pane-link" role="tabpanel" aria-labelledby="mode-link" hidden>
-              <label for="url" class="hint" style="margin: 0; display: block">Article, web page or PDF link</label>
+              <label for="url" class="hint" style="margin: 0; display: block">Article or web page link</label>
               <div class="row2">
                 <input class="field" id="url" type="url" inputmode="url" placeholder="https://…" autocomplete="off" />
                 <button class="btn" id="url-go" type="button">Import</button>
@@ -285,7 +284,7 @@
           <pre style="background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; margin: 10px 0 0"><code>import { searchDocuments, highlight } from 'khmer-fuzzy';
 
 const hits = searchDocuments(
-  [{ name: 'report.pdf', pages: pdfPages }, { name: 'News', pages: articleText }],
+  [{ name: 'report.docx', pages: reportText }, { name: 'News', pages: articleText }],
   'phnom penh',
 );
 for (const hit of hits) {
@@ -309,7 +308,6 @@ for (const hit of hits) {
         // Reader proxy (Cloudflare Worker in /worker). Local dev: `npm run dev` in worker/.
         const READER_PROXY = 'http://127.0.0.1:8787';
         const CDN = {
-          pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/',
           zip: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
           readability: 'https://cdn.jsdelivr.net/npm/@mozilla/readability@0.5.0/Readability.js',
           tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js',
@@ -368,10 +366,9 @@ for (const hit of hits) {
                   d.ocr ? 'read with OCR' : '',
                 ].filter(Boolean).join(', ');
                 const flag = d.check === 'empty' ? ' <span class="bad">no text</span>' : d.check === 'suspect' ? ' <span class="bad">damaged Khmer</span>' : '';
-                const canOcr = !d.ocr && d.buf && (d.check === 'empty' || d.check === 'suspect');
                 const name = d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.name)}</a>` : esc(d.name);
                 return `<li class="doc" data-id="${d.id}"><span class="kind">${esc(d.kind)}</span><span class="nm">${name}</span>
-                  <span class="acts">${canOcr ? `<button type="button" class="ocr" data-act="ocr">Read with OCR</button>` : ''}<button type="button" class="x" data-act="remove" aria-label="Remove ${esc(d.name)}">✕</button></span>
+                  <span class="acts"><button type="button" class="x" data-act="remove" aria-label="Remove ${esc(d.name)}">✕</button></span>
                   <span class="facts">${esc(facts)}${flag}</span></li>`;
               }).join('')
             : '<li class="empty">No documents yet. Add a file, a link or some text.</li>';
@@ -384,7 +381,6 @@ for (const hit of hits) {
           const doc = docs.find((d) => d.id === id);
           if (!doc) return;
           if (b.dataset.act === 'remove') { docs = docs.filter((d) => d.id !== id); drawDocs(); runSearch(); }
-          if (b.dataset.act === 'ocr') ocrPdf(doc);
         });
         $('clear-all').addEventListener('click', () => { docs = []; drawDocs(); runSearch(); });
 
@@ -449,8 +445,8 @@ for (const hit of hits) {
           $('vpage').innerHTML = doc.pages.map((_, p) => `<option value="${p}">${unitName(doc)} ${p + 1}</option>`).join('');
           $('vpage').value = String(view.page);
           const warn = doc.check === 'suspect'
-            ? "This document's Khmer text is damaged: vowel signs and subscripts are missing or out of order, as happens with PDFs made from some fonts. Some words will be missed." + (doc.buf ? ' Try “Read with OCR” in the document list.' : '')
-            : doc.check === 'empty' ? 'No text could be read.' + (doc.buf ? ' If this is a scanned PDF, use “Read with OCR” in the document list.' : '') : '';
+            ? "This document's Khmer text looks damaged: vowel signs and subscripts are missing or out of order. Some words will be missed."
+            : doc.check === 'empty' ? 'No text could be read from this document.' : '';
           $('vwarn').hidden = !warn; $('vwarn').textContent = warn;
           const onPage = hits.map((h, i) => [h, i]).filter(([h]) => h.document.id === doc.id && h.page === view.page);
           body.innerHTML = highlight(doc.pages[view.page] ?? '', onPage.map(([h]) => h)) || '<span style="color:var(--muted)">This page has no text.</span>';
@@ -484,24 +480,6 @@ for (const hit of hits) {
         const xmlOf = async (zip, path) => { const f = zip.file(path); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
         const textOfTags = (xml, ns, tags) => [...xml.getElementsByTagNameNS(ns, '*')].filter((el) => tags.includes(el.localName)).map((el) => el.textContent).join('');
         const naturalSort = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-
-        async function pdfLib() {
-          const pdfjs = await import(`${CDN.pdf}pdf.min.mjs`);
-          pdfjs.GlobalWorkerOptions.workerSrc = `${CDN.pdf}pdf.worker.min.mjs`;
-          return pdfjs;
-        }
-        async function readPdf(buf, name) {
-          progress(`Opening ${name}…`);
-          const keep = buf.slice(0); // pdf.js takes ownership of the buffer it is given
-          const pdf = await (await pdfLib()).getDocument({ data: new Uint8Array(buf) }).promise;
-          const pages = [];
-          for (let n = 1; n <= pdf.numPages; n++) {
-            progress(`Reading ${name}: page ${n} of ${pdf.numPages}`);
-            const content = await (await pdf.getPage(n)).getTextContent();
-            pages.push(content.items.map((it) => (it.str ?? '') + (it.hasEOL ? '\n' : '')).join(''));
-          }
-          return { pages, kind: 'pdf', unit: 'Page', buf: keep };
-        }
 
         async function readDocx(buf) {
           const zip = await (await zipLib()).loadAsync(buf);
@@ -603,7 +581,13 @@ for (const hit of hits) {
           const title = dom.querySelector('title')?.textContent?.trim();
           let article = null;
           try { article = new window.Readability(dom.cloneNode(true)).parse(); } catch { article = null; }
-          const text = article?.content ? htmlToText(new DOMParser().parseFromString(article.content, 'text/html').body) : htmlToText(dom.body);
+          const articleText = article?.content ? htmlToText(new DOMParser().parseFromString(article.content, 'text/html').body) : '';
+          // Readability drops short or link-heavy pages (lists, disambiguation pages).
+          // Fall back to the whole page minus menus, header, footer and sidebars.
+          const page = dom.body.cloneNode(true);
+          page.querySelectorAll('nav,header,footer,aside,form,[role=navigation],[role=banner],[role=contentinfo]').forEach((n) => n.remove());
+          const pageText = htmlToText(page);
+          const text = articleText.length >= 500 || articleText.length >= pageText.length * 0.25 ? articleText : pageText;
           const heading = article?.title?.trim() || title || '';
           return { pages: [heading && !text.startsWith(heading) ? `${heading}\n\n${text}` : text], kind: 'web', title: heading };
         }
@@ -670,42 +654,19 @@ for (const hit of hits) {
           const { data } = await worker.recognize(blob);
           return { pages: [data.text ?? ''], kind: 'image', ocr: true };
         }
-        async function ocrPdf(doc) {
-          if (!doc.buf) return;
-          try {
-            const worker = await getOcr();
-            const pdf = await (await pdfLib()).getDocument({ data: new Uint8Array(doc.buf.slice(0)) }).promise;
-            const pages = [];
-            for (let n = 1; n <= pdf.numPages; n++) {
-              progress(`OCR on ${doc.name}: page ${n} of ${pdf.numPages} (a few seconds per page)`);
-              const page = await pdf.getPage(n);
-              const viewport = page.getViewport({ scale: 2 });
-              const canvas = document.createElement('canvas');
-              canvas.width = viewport.width; canvas.height = viewport.height;
-              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-              const { data } = await worker.recognize(canvas);
-              pages.push(data.text ?? '');
-            }
-            progress('');
-            docs = docs.filter((d) => d.id !== doc.id);
-            addDoc({ name: `${doc.name} (OCR)`, kind: 'pdf', pages, unit: 'Page', ocr: true, url: doc.url });
-          } catch (err) {
-            progress(`OCR failed: ${err.message}`, true);
-          }
-        }
-
         /* ---------- Adding files, links and text ---------- */
         const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'];
+        const PDF_MESSAGE = "PDFs aren't supported: most Khmer PDFs store damaged text that can't be searched reliably. Open the Word version instead, or take screenshots of the pages and add them as images (they're read with OCR).";
         async function readFile(file) {
           const ext = file.name.toLowerCase().split('.').pop();
-          if (ext === 'pdf') return readPdf(await file.arrayBuffer(), file.name);
+          if (ext === 'pdf') throw new Error(PDF_MESSAGE);
           if (ext === 'docx') return readDocx(await file.arrayBuffer());
           if (ext === 'pptx') return readPptx(await file.arrayBuffer());
           if (ext === 'xlsx') return readXlsx(await file.arrayBuffer());
           if (['odt', 'odp', 'ods'].includes(ext)) return readOdf(await file.arrayBuffer(), ext);
           if (ext === 'epub') return readEpub(await file.arrayBuffer());
           if (IMAGE.includes(ext)) return ocrImage(file, file.name);
-          if (['doc', 'ppt', 'xls'].includes(ext)) throw new Error(`Old .${ext} files can't be read. Save it as .${ext}x or PDF first.`);
+          if (['doc', 'ppt', 'xls'].includes(ext)) throw new Error(`Old .${ext} files can't be read. Save it as .${ext}x first.`);
           const text = await file.text();
           if (['html', 'htm', 'xhtml'].includes(ext)) return readHtml(text);
           if (['srt', 'vtt'].includes(ext)) return readSubtitles(text);
@@ -715,22 +676,24 @@ for (const hit of hits) {
         }
 
         async function addFiles(files) {
+          const problems = [];
           for (const file of files) {
             try {
               progress(`Reading ${file.name}…`);
               const read = await readFile(file);
               addDoc({ name: file.name, unit: null, ...read });
             } catch (err) {
-              progress(`Could not open ${file.name}: ${err.message}`, true);
-              return;
+              problems.push(`${file.name}: ${err.message}`);
             }
           }
-          progress('');
+          if (problems.length) progress(`Could not open ${problems.join(' ')}`, true);
+          else progress('');
         }
 
         async function importUrl(raw) {
           let url;
           try { url = new URL(raw.trim().match(/^https?:\/\//i) ? raw.trim() : `https://${raw.trim()}`); } catch { progress('That does not look like a web address.', true); return; }
+          if (/\.pdf$/i.test(url.pathname)) { progress(PDF_MESSAGE, true); return; }
           const btn = $('url-go');
           btn.disabled = true;
           try {
@@ -747,8 +710,8 @@ for (const hit of hits) {
             const finalUrl = res.headers.get('X-Final-Url') || url.href;
             const buf = await res.arrayBuffer();
             let read;
-            if (type.includes('pdf') || /\.pdf($|\?)/i.test(finalUrl)) read = await readPdf(buf, url.hostname);
-            else {
+            if (type.includes('pdf') || /\.pdf($|\?)/i.test(finalUrl)) throw new Error(PDF_MESSAGE);
+            {
               const charset = /charset=([\w-]+)/.exec(type)?.[1] ?? 'utf-8';
               let text;
               try { text = new TextDecoder(charset).decode(buf); } catch { text = new TextDecoder().decode(buf); }
@@ -798,7 +761,7 @@ for (const hit of hits) {
         });
         addDoc({
           name: 'Sample report (3 pages)',
-          kind: 'pdf',
+          kind: 'docx',
           unit: 'Page',
           pages: [
             'ដំណើរកម្សាន្តនៅខេត្តសៀមរាប\n\nកាលពីសប្តាហ៍មុន ខ្ញុំបានធ្វើដំណើរទៅខេត្តសៀមរាបជាមួយគ្រួសារ។ យើងបានទៅលេងប្រាសាទអង្គរវត្ត និងប្រាសាទបាយ័ន។ ពេលព្រឹក យើងញ៉ាំនំបញ្ចុកនៅផ្សារចាស់ ហើយពេលល្ងាចយើងញ៉ាំអាម៉ុកត្រី។\n\nWe also took a tuk-tuk to Angkor Wat at sunrise, then drove back to Phnom Penh.',
