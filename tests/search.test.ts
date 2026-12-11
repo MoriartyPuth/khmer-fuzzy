@@ -225,4 +225,25 @@ describe('regressions', () => {
   it('maps independent vowel ឩ to u', () => {
     expect(toPhonetic('ឩ')).toBe('u');
   });
+
+  it('splits syllables at a mid-word subscript', () => {
+    expect(parseKhmerSyllables('នំបញ្ចុក').map((x) => x.phonetic)).toEqual(['nom', 'banh', 'chok']);
+    expect(parseKhmerSyllables('កញ្ញា').map((x) => x.raw)).toEqual(['កញ', '្ញា']);
+  });
+
+  it('reads a lone Latin "c" as k but keeps "ch"', () => {
+    expect(toPhonetic('calmette')).toBe(toPhonetic('kalmette'));
+    expect(toPhonetic('cambodia')).toBe('kambodia');
+    expect(toPhonetic('chok')).toBe('chok');
+  });
+
+  it('finds words inside full Khmer sentences', () => {
+    const sentences = [
+      'យើងបានទៅលេងប្រាសាទអង្គរវត្ត ហើយញ៉ាំនំបញ្ចុកនៅផ្សារចាស់។',
+      'មន្ទីរពេទ្យកាល់ម៉ែតនឹងបើកផ្នែកថ្មីសម្រាប់កុមារ។',
+    ];
+    const index = createKhmerSearch(sentences);
+    expect(index.search('num banh chok', { threshold: 0.3 })[0]?.refIndex).toBe(0);
+    expect(index.search('calmette', { threshold: 0.3 })[0]?.refIndex).toBe(1);
+  });
 });

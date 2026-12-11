@@ -104,7 +104,7 @@ const WORDS: Record<string, [khmer: string, phonetic: string][]> = {
     ['កម្ម', 'kam'],
     ['វិទ្យា', 'vityea'],
     ['ប្រទេស', 'prateh'],
-    ['រដ្ឋាភិបាល', 'rodthaphibal'],
+    ['រដ្ឋាភិបាល', 'rotthaphibal'],
     ['ព្រះរាជា', 'preahreachea'],
     ['សង្ឃ', 'song'],
     ['បុណ្យ', 'bon'],
@@ -142,6 +142,20 @@ const WORDS: Record<string, [khmer: string, phonetic: string][]> = {
     ['ស្ត្រី', 'strei'],
     ['ស្រ្តី', 'strei'],
     ['ឩ', 'u'],
+  ],
+  'Mid-word subscripts (consonant above ្ closes the previous syllable)': [
+    ['នំបញ្ចុក', 'nombanhchok'],
+    ['កញ្ញា', 'kanhnhea'],
+    ['បញ្ចប់', 'banhchap'],
+    ['សប្បាយ', 'sapbai'],
+    ['ចម្រៀង', 'chamrieng'],
+    ['អង្គរ', 'angkor'],
+    ['សង្ឃឹម', 'sangkhum'],
+    ['បន្ទប់', 'bantop'],
+    ['កណ្ដាល', 'kandal'],
+    // ន្ទ already has a subscript, so the ភ of ភ្នំ stays an onset.
+    // The "to" from the silent ន្ទ is a known approximation (should be "phumin").
+    ['ភូមិន្ទភ្នំពេញ', 'phumintophnompenh'],
   ],
 };
 

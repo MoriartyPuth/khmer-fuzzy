@@ -1,4 +1,4 @@
-import { isKhmerConsonant, scanCluster, type ClusterScan } from './cluster.js';
+import { COENG, isKhmerConsonant, scanCluster, type ClusterScan } from './cluster.js';
 import { normalizeKhmer } from './normalizer.js';
 import { toArabicDigits } from './numbers.js';
 
@@ -361,6 +361,17 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
   let i = 0;
 
   while (i < len) {
+    // A syllable may start on a subscript when the consonant above it closed the
+    // previous syllable (ប|ញ្ចុក, ក|ញ្ញា): skip the ្ and read the subscript as the onset.
+    const rawStart = i;
+    if (
+      khmerRun.charCodeAt(i) === COENG &&
+      i + 1 < len &&
+      isKhmerConsonant(khmerRun.charCodeAt(i + 1))
+    ) {
+      i++;
+    }
+
     const code = khmerRun.charCodeAt(i);
 
     if (code >= 0x17a3 && code <= 0x17b3) {
@@ -421,7 +432,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
       ) {
         const vowel = series === 1 ? 'a' : 'ea';
         syllables.push({
-          raw: khmerRun.slice(i, ngScan.nextIndex),
+          raw: khmerRun.slice(rawStart, ngScan.nextIndex),
           onset,
           register: series,
           vowel,
@@ -436,6 +447,9 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
     const isClosedBySign = hasNikahit || onsetScan.attachments.includes(REAHMUK);
 
     let codaHasBantoc = false;
+    // Set when the coda comes from a mid-word split; the inherent vowel of such a
+    // non-final syllable stays "a" (អក|សរ aksor, អង|គរ angkor), not "o" like final បង bong.
+    let isMidWordCoda = false;
 
     // Look ahead to check if the next consonant acts as a coda of this syllable
     const nextScan = isClosedBySign ? null : scanOrthographicCluster(khmerRun, onsetScan.nextIndex);
@@ -476,6 +490,22 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
           codaHasBantoc = nextHasBantoc;
           coda = nextIsRobat ? '' : (nextInfo?.coda ?? '');
           endIdx = nextScan.nextIndex;
+        } else if (
+          // Mid-word split: when this syllable has no written vowel and the next cluster
+          // has a subscript, the consonant above the ្ closes this syllable and the
+          // subscript starts the next one (បញ្ចុក = បញ|ចុក, កម្ពុជា = កម|ពុ|ជា).
+          // Only a bare consonant splits this way; a cluster that already has its own
+          // subscript (ភូមិន្ទ|ភ្នំ) is a word ending, not the start of a split.
+          nextHasSubscript &&
+          !nextHasShifter &&
+          (nextInfo?.canBeCoda ?? false) &&
+          onsetScan.subscripts.length === 0 &&
+          !hasExplicitVowel(onsetScan.attachments)
+        ) {
+          codaCode = nextScan.baseCode;
+          coda = nextInfo?.coda ?? '';
+          endIdx = onsetScan.nextIndex + 1; // stop at the ្ before the subscript
+          isMidWordCoda = true;
         }
       }
     }
@@ -483,7 +513,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
     const { vowel, extraCoda } = resolveVowelAndTrailing(
       onsetScan.attachments,
       series,
-      codaCode,
+      isMidWordCoda ? null : codaCode,
       codaHasBantoc,
     );
 
@@ -491,7 +521,7 @@ export function parseKhmerSyllables(khmerRun: string): KhmerSyllable[] {
     const phonetic = `${onset}${vowel}${finalCoda}`;
 
     syllables.push({
-      raw: khmerRun.slice(i, endIdx),
+      raw: khmerRun.slice(rawStart, endIdx),
       onset,
       register: series,
       vowel,
@@ -520,7 +550,9 @@ function normalizeLatinWord(word: string): string {
     .replace(/sh/g, 's')
     .replace(/bh/g, 'ph')
     .replace(/dh/g, 'th')
-    .replace(/gh/g, 'k');
+    .replace(/gh/g, 'k')
+    // A lone "c" is the k sound in Khmerglish (calmette, cambodia); "ch" stays a digraph.
+    .replace(/c(?!h)/g, 'k');
 
   // Khmerglish vowel normalizations (order is critical: our/ur before ou)
   s = s
