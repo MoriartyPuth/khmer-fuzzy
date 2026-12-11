@@ -1,0 +1,223 @@
+/**
+ * Internal: query preparation and phonetic distance scoring shared by
+ * createKhmerSearch and findMatches.
+ */
+import { normalizeKhmer } from './normalizer.js';
+import { toArabicDigits } from './numbers.js';
+import { skeletonWord, toPhonetic, toSkeleton } from './phonology.js';
+
+export interface QueryToken {
+  norm: string;
+  phonetic: string;
+  skeleton: string;
+  mask: number;
+  minSharedBits: number;
+}
+
+export interface PreparedQuery {
+  norm: string;
+  joinedPhonetic: string;
+  joinedSkeleton: string;
+  tokens: QueryToken[];
+  mask: number;
+  maskBits: number;
+}
+
+// Module-level scratch buffer for zero-allocation bounded Levenshtein
+let dpPrev = new Int32Array(256);
+let dpCurr = new Int32Array(256);
+
+function ensureDpCapacity(needed: number): void {
+  if (needed > dpPrev.length) {
+    const nextSize = Math.max(needed, dpPrev.length * 2);
+    dpPrev = new Int32Array(nextSize);
+    dpCurr = new Int32Array(nextSize);
+  }
+}
+
+function isVowelAscii(ch: number): boolean {
+  return ch === 0x61 || ch === 0x65 || ch === 0x69 || ch === 0x6f || ch === 0x75;
+}
+
+function substitutionCost(a: number, b: number): number {
+  if (a === b) return 0;
+  // Low substitution cost between coda -s and -h (e.g. khpos vs khpoh)
+  if ((a === 0x73 && b === 0x68) || (a === 0x68 && b === 0x73)) return 30;
+  // Vowel drift in Khmerglish (a/o/e/i/u)
+  if (isVowelAscii(a) && isVowelAscii(b)) return 35;
+  // Voicing / stop pairs in Khmerglish (b/p, d/t, g/k)
+  if (
+    (a === 0x62 && b === 0x70) ||
+    (a === 0x70 && b === 0x62) ||
+    (a === 0x64 && b === 0x74) ||
+    (a === 0x74 && b === 0x64)
+  ) {
+    return 55;
+  }
+  return 100;
+}
+
+/**
+ * Weighted Levenshtein distance scaled by 100, bounded by `maxScaledCost`.
+ * Returns `maxScaledCost + 1` immediately when exceeded.
+ */
+export function boundedPhoneticDistance(a: string, b: string, maxScaledCost: number): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n * 100 <= maxScaledCost ? n * 100 : maxScaledCost + 1;
+  if (n === 0) return m * 100 <= maxScaledCost ? m * 100 : maxScaledCost + 1;
+  if (Math.abs(m - n) * 100 > maxScaledCost) return maxScaledCost + 1;
+
+  ensureDpCapacity(n + 1);
+  for (let j = 0; j <= n; j++) {
+    dpPrev[j] = j * 100;
+  }
+
+  for (let i = 1; i <= m; i++) {
+    const ca = a.charCodeAt(i - 1);
+    dpCurr[0] = i * 100;
+    let rowMin = dpCurr[0]!;
+
+    for (let j = 1; j <= n; j++) {
+      const cb = b.charCodeAt(j - 1);
+      const del = dpPrev[j]! + 100;
+      const ins = dpCurr[j - 1]! + 100;
+      const sub = dpPrev[j - 1]! + substitutionCost(ca, cb);
+      const best = del < ins ? (del < sub ? del : sub) : ins < sub ? ins : sub;
+      dpCurr[j] = best;
+      if (best < rowMin) rowMin = best;
+    }
+
+    if (rowMin > maxScaledCost) {
+      return maxScaledCost + 1;
+    }
+
+    const tmp = dpPrev;
+    dpPrev = dpCurr;
+    dpCurr = tmp;
+  }
+
+  const finalCost = dpPrev[n]!;
+  return finalCost <= maxScaledCost ? finalCost : maxScaledCost + 1;
+}
+
+export function computeCharMask(str: string): number {
+  let mask = 0;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    if (c >= 0x61 && c <= 0x7a) {
+      mask |= 1 << (c - 0x61);
+    } else if (c >= 0x30 && c <= 0x39) {
+      mask |= 1 << (26 + (c % 6));
+    }
+  }
+  return mask;
+}
+
+export function popcount32(x: number): number {
+  let v = x | 0;
+  v = v - ((v >>> 1) & 0x55555555);
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+export function prepareQuery(query: string, threshold: number): PreparedQuery | null {
+  const norm = toArabicDigits(normalizeKhmer(query)).trim().toLowerCase();
+  if (!norm) return null;
+
+  const rawWords = norm.split(/\s+/).filter(Boolean);
+  const tokens: QueryToken[] = [];
+  let joinedPhonetic = '';
+
+  for (let i = 0; i < rawWords.length; i++) {
+    const w = rawWords[i]!;
+    const p = toPhonetic(w).replace(/\s+/g, '');
+    const sk = toSkeleton(p).replace(/\s+/g, '');
+    if (p || sk) {
+      const tMask = computeCharMask(sk);
+      const tBits = popcount32(tMask);
+      const minSharedBits =
+        tBits >= 4
+          ? Math.max(1, Math.floor(tBits * (1 - Math.min(0.85, threshold * 1.15))))
+          : tBits >= 2
+            ? 1
+            : 0;
+      tokens.push({ norm: w, phonetic: p, skeleton: sk, mask: tMask, minSharedBits });
+      joinedPhonetic += p;
+    }
+  }
+
+  if (!joinedPhonetic && !norm) return null;
+
+  const joinedSkeleton = skeletonWord(joinedPhonetic);
+  const mask = computeCharMask(joinedSkeleton);
+
+  return {
+    norm,
+    joinedPhonetic,
+    joinedSkeleton,
+    tokens,
+    mask,
+    maskBits: popcount32(mask),
+  };
+}
+
+export function scoreStringPair(
+  qPhonetic: string,
+  qSkeleton: string,
+  tPhonetic: string,
+  tSkeleton: string,
+  threshold: number,
+): number {
+  if (!qPhonetic || !tPhonetic) return 1;
+
+  if (qPhonetic === tPhonetic) return 0.01;
+  if (tPhonetic.startsWith(qPhonetic) && qPhonetic.length >= 2) {
+    return 0.04 + 0.04 * (1 - qPhonetic.length / tPhonetic.length);
+  }
+
+  let best = 1;
+  const maxPhonLen = Math.max(qPhonetic.length, tPhonetic.length);
+  const maxPhonCost = Math.floor(maxPhonLen * 100 * Math.min(0.95, threshold + 0.15));
+  const phonLenDiffTooLarge = Math.abs(qPhonetic.length - tPhonetic.length) * 100 > maxPhonCost;
+
+  let skelClose = false;
+  if (qSkeleton && tSkeleton) {
+    if (qSkeleton === tSkeleton) {
+      skelClose = true;
+      const phonDist = phonLenDiffTooLarge
+        ? maxPhonCost + 1
+        : boundedPhoneticDistance(qPhonetic, tPhonetic, maxPhonCost);
+      const phonRatio = phonDist <= maxPhonCost ? phonDist / (maxPhonLen * 100) : 1;
+      best = 0.03 + 0.08 * phonRatio;
+      return best;
+    } else if (tSkeleton.startsWith(qSkeleton) && qSkeleton.length >= 2) {
+      skelClose = true;
+      const phonDist = phonLenDiffTooLarge
+        ? maxPhonCost + 1
+        : boundedPhoneticDistance(qPhonetic, tPhonetic, maxPhonCost);
+      const phonRatio = phonDist <= maxPhonCost ? phonDist / (maxPhonLen * 100) : 1;
+      best = 0.08 + 0.05 * (1 - qSkeleton.length / tSkeleton.length) + 0.04 * phonRatio;
+    } else {
+      const maxSkelLen = Math.max(qSkeleton.length, tSkeleton.length);
+      const maxSkelCost = Math.floor(maxSkelLen * 100 * Math.min(0.95, threshold + 0.15));
+      const skelDist = boundedPhoneticDistance(qSkeleton, tSkeleton, maxSkelCost);
+      if (skelDist <= maxSkelCost) {
+        skelClose = true;
+        const skelScore = skelDist / (maxSkelLen * 100) + 0.06;
+        if (skelScore < best) best = skelScore;
+      }
+    }
+  }
+
+  // Only run full phonetic Levenshtein when lengths are compatible AND skeleton wasn't wildly off
+  if (!phonLenDiffTooLarge && (skelClose || qPhonetic.length <= 4)) {
+    const phonDist = boundedPhoneticDistance(qPhonetic, tPhonetic, maxPhonCost);
+    if (phonDist <= maxPhonCost) {
+      const phonRatio = phonDist / (maxPhonLen * 100);
+      if (phonRatio < best) best = phonRatio;
+    }
+  }
+
+  return best;
+}

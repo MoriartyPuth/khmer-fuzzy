@@ -1,3 +1,5 @@
+import { KHMER_FIX_RULES, ZERO_WIDTH_RE } from './textmap.js';
+
 /**
  * Options for Khmer Unicode normalization.
  */
@@ -8,15 +10,6 @@ export interface NormalizeKhmerOptions {
   keepZeroWidth?: boolean;
 }
 
-const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF\u2060]/g;
-const DOUBLE_COENG_RE = /\u17D2{2,}/g;
-const SPLIT_OO_RE = /\u17C1\u17B6/g; // េ + ា -> ោ
-const SPLIT_OE_RE = /\u17C1\u17B8/g; // េ + ី -> ើ
-const SWAPPED_AM_RE = /\u17C6\u17B6/g; // ំ + ា -> ាំ
-const SWAPPED_UM_RE = /\u17C6\u17BB/g; // ំ + ុ -> ុំ
-const SHIFTER_AFTER_VOWEL_RE = /([\u17B6-\u17C5])([\u17C9\u17CA])/g;
-// Coeng-ro (្រ) must follow any other subscript (ស្ត្រី, not ស្រ្តី)
-const MISORDERED_COENG_RO_RE = /\u17D2\u179A((?:\u17D2[\u1780-\u17A2])+)/g;
 const WHITESPACE_RUN_RE = /\s+/g;
 
 /**
@@ -43,14 +36,9 @@ export function normalizeKhmer(text: string, options: NormalizeKhmerOptions = {}
     result = result.replace(ZERO_WIDTH_RE, '');
   }
 
-  result = result
-    .replace(DOUBLE_COENG_RE, '\u17D2')
-    .replace(SPLIT_OO_RE, '\u17C4')
-    .replace(SPLIT_OE_RE, '\u17BE')
-    .replace(SWAPPED_AM_RE, '\u17B6\u17C6')
-    .replace(SWAPPED_UM_RE, '\u17BB\u17C6')
-    .replace(SHIFTER_AFTER_VOWEL_RE, '$2$1')
-    .replace(MISORDERED_COENG_RO_RE, '$1\u17D2\u179A');
+  for (const [pattern, replacement] of KHMER_FIX_RULES) {
+    result = result.replace(pattern, replacement);
+  }
 
   if (options.collapseWhitespace) {
     result = result.replace(WHITESPACE_RUN_RE, ' ').trim();

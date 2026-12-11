@@ -30,6 +30,16 @@
       "import": "./dist/search.js",
       "require": "./dist/search.cjs"
     },
+    "./match": {
+      "types": "./dist/match.d.ts",
+      "import": "./dist/match.js",
+      "require": "./dist/match.cjs"
+    },
+    "./document": {
+      "types": "./dist/document.d.ts",
+      "import": "./dist/document.js",
+      "require": "./dist/document.cjs"
+    },
     "./normalizer": {
       "types": "./dist/normalizer.d.ts",
       "import": "./dist/normalizer.js",

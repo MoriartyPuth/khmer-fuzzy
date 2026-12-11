@@ -5,6 +5,8 @@ Zero-runtime-dependency TypeScript library for **generalized Khmer language proc
 ## Features
 
 - **Phonological Khmer Fuzzy Search (`createKhmerSearch`)** — Models Khmer's 2-series register phonology (Series A vs Series O consonants, sonorant inheritance in consonant clusters, register shifters `៉` `\u17C9` and `៊` `\u17CA`, final consonant shifts `-ប/-ព/-ភ -> p`, `-ដ/-ត/-ទ -> t`, `-ស -> h`, silent `៍` `\u17CD`, and `ំ`/`ាំ`/`ះ` syllables) alongside Khmerglish Latin normalization without hardcoded word lists.
+- **Find & highlight inside text (`findMatches`, `highlight`)** — Locate every place a word *sounds* like the query in a sentence, page or whole document, with positions in the original text for highlighting. Search results carry `ranges` too.
+- **Document search (`searchDocument`, `checkExtractedKhmer`)** — Search page-by-page text from PDF, Word or text files and get the page, position and surrounding sentence of each hit. Warns when a PDF's Khmer text layer is damaged.
 - **Unicode Normalization (`normalizeKhmer`, `khmerRatio`, `isKhmer`)** — NFC normalization, zero-width character stripping, split vowel recomposition (`េ+ា -> ោ`, `េ+ី -> ើ`), and collapsed repeated `្` subscripts.
 - **Orthographic Syllable Clustering (`splitClusters`)** — Cleanly groups base consonants, coeng subscripts, register shifters, dependent vowels, and signs.
 - **Khmer Numbers & Currency (`toKhmerDigits`, `toArabicDigits`, `numberToWords`, `formatRiel`)** — Full number-to-words conversion and Cambodian Riel (`៛`) formatting.
@@ -72,6 +74,68 @@ formatRiel(4000, { khmerDigits: true }); // -> '៤,០០០ ៛'
 formatKhmerDate(new Date('2026-12-08'), { weekday: true });
 // -> 'ថ្ងៃអង្គារ ទី៨ ខែធ្នូ ឆ្នាំ២០២៦'
 ```
+
+---
+
+## Find Words Inside Text and Documents
+
+`findMatches` searches *within* a text and tells you where the query sounds, using positions in your original string, even when that text has zero-width spaces or misordered vowels.
+
+```ts
+import { findMatches, highlight } from 'khmer-fuzzy';
+
+const text = 'ខ្ញុំចង់ទៅភ្នំពេញនៅថ្ងៃស្អែក។ I love Phnom Penh.';
+const matches = findMatches(text, 'pnom pen');
+// [{ start: 10, end: 17, text: 'ភ្នំពេញ', score: 0.0478 }, { start: 37, end: 47, text: 'Phnom Penh', score: 0.0478 }]
+
+highlight(text, matches);
+// 'ខ្ញុំចង់ទៅ<mark>ភ្នំពេញ</mark>នៅថ្ងៃស្អែក។ I love <mark>Phnom Penh</mark>.'
+```
+
+List search results include the same `ranges` for the field that matched:
+
+```ts
+const [top] = index.search('bay chrouk');
+highlight(top.item[top.matchedField], top.ranges); // '<mark>បាយ</mark>សាច់<mark>ជ្រូក</mark>'
+```
+
+### Searching a PDF, Word or text file
+
+`searchDocument` takes the text of each page and returns every hit with its page and sentence. khmer-fuzzy has no dependencies, so reading the file is up to you. In the browser:
+
+```ts
+import { searchDocument, checkExtractedKhmer, highlight } from 'khmer-fuzzy';
+
+// .txt
+const pages = [await file.text()];
+
+// .docx — the text lives in word/document.xml (JSZip shown; mammoth also works)
+const zip = await JSZip.loadAsync(await file.arrayBuffer());
+const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const docxPages = [[...xml.getElementsByTagNameNS(W, 'p')]
+  .map((p) => [...p.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('')).join('\n')];
+
+// .pdf — one string per page with pdf.js
+const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+const pdfPages = [];
+for (let n = 1; n <= pdf.numPages; n++) {
+  const { items } = await (await pdf.getPage(n)).getTextContent();
+  pdfPages.push(items.map((it) => it.str + (it.hasEOL ? '\n' : '')).join(''));
+}
+
+if (checkExtractedKhmer(pdfPages.join('')) === 'suspect') {
+  console.warn('This PDF stores damaged Khmer text; some words will be missed.');
+}
+
+for (const hit of searchDocument(pdfPages, 'phnom penh')) {
+  console.log(`Page ${hit.page + 1}:`, highlight(hit.passage.text, [hit.passage.hit]));
+}
+```
+
+The demo's *Document search* tab does exactly this, in the browser, without uploading the file.
+
+> **About Khmer PDFs.** Word files and plain text search reliably. Many Khmer PDFs don't: files typed in legacy fonts such as Limon contain Latin letters underneath, and PDFs made from some fonts store vowel signs and subscripts out of order or drop them entirely. `checkExtractedKhmer` detects both so you can warn people instead of silently returning nothing. Scanned PDFs have no text at all and need OCR first.
 
 ---
 
@@ -192,9 +256,19 @@ export async function searchProducts(prisma: any, query: string) {
 ### Search (`khmer-fuzzy/search`)
 - `toPhonetic(input: string): string` — Convert Khmer script or Khmerglish Latin into a unified phonetic string.
 - `toSkeleton(phonetic: string): string` — Reduce phonetic text to a consonant-dominant skeleton.
-- `parseKhmerSyllables(khmerRun: string): KhmerSyllable[]` — Parse Khmer text into `{ raw, onset, register, vowel, coda, phonetic }`.
+- `parseKhmerSyllables(khmerRun: string): KhmerSyllable[]` — Parse Khmer text into `{ raw, onset, register, vowel, coda, phonetic, start, end }`.
 - `createKhmerSearch<T>(items, options?)` — Create a reusable search index with `.search(query, overrides?)`, `.add(item)`, `.addAll(items)`, `.remove(predicate)`, and `.size()`.
   - **Key weights:** each item's score comes from its best-matching field. A match on a field with weight `w` scores `0.2 × (1 − w / maxWeight)` worse than the same match on the highest-weight field. With `[{ name: 'name', weight: 2 }, 'type']`, an exact match on `type` scores `0.1`, so any closer match on `name` ranks first. Weights must be greater than 0.
+
+- Each result has `item`, `score`, `refIndex`, `matchedField` and `ranges` (where the query sounds in the matched field, for `highlight`).
+
+### Matching inside text (`khmer-fuzzy/match`)
+- `findMatches(text, query, { threshold = 0.25, limit? }): KhmerTextMatch[]` — Every place in `text` that sounds like `query`, as `{ start, end, score, text }` in original-string positions, in reading order. Never crosses a sentence break (`។ ? ! .` or a new line).
+- `highlight(text, ranges, { open = '<mark>', close = '</mark>', escapeHtml = true }): string` — Wrap ranges in markers; overlapping ranges merge.
+
+### Documents (`khmer-fuzzy/document`)
+- `searchDocument(pages: string | string[], query, { threshold = 0.25, limit = 200, maxPassageLength = 240, sort = 'position' })` — Hits with `page`, `start`, `end`, `score`, `text` and `passage: { text, start, hit, truncatedStart, truncatedEnd }`.
+- `checkExtractedKhmer(text): 'khmer' | 'no-khmer' | 'suspect'` — Spot text pulled from a file that isn't usable Khmer Unicode.
 
 ### Normalizer (`khmer-fuzzy/normalizer`)
 - `normalizeKhmer(text, options?)` — NFC, strip zero-width chars, collapse repeated `្`, recompose split vowels `េ+ា -> ោ` and `េ+ី -> ើ`.

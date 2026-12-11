@@ -4,6 +4,8 @@ export default defineConfig({
   entry: [
     'src/index.ts',
     'src/search.ts',
+    'src/match.ts',
+    'src/document.ts',
     'src/normalizer.ts',
     'src/syllables.ts',
     'src/numbers.ts',

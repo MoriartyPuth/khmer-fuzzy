@@ -38,4 +38,20 @@ export {
   type KhmerSearchIndex,
 } from './search.js';
 
+export {
+  findMatches,
+  highlight,
+  type FindMatchesOptions,
+  type HighlightOptions,
+  type KhmerTextMatch,
+  type KhmerTextRange,
+} from './match.js';
+
+export {
+  searchDocument,
+  checkExtractedKhmer,
+  type SearchDocumentOptions,
+  type KhmerDocumentHit,
+} from './document.js';
+
 export { KhmerPipeline, type TextTransform } from './pipeline.js';

@@ -6,413 +6,596 @@
     <title>Khmer-fuzzy demo</title>
     <meta
       name="claude:search"
-      content="Interactive demo of the khmer-fuzzy library. Type Khmer or Khmerglish to search a small Khmer word list by sound, see the matches as dictionary entries and the best match broken into syllables with their consonant series. Also adds custom words, times a 10,000-record search and runs the text tools."
+      content="Demo of the khmer-fuzzy library: search Khmer words by sound with Khmerglish or misspelled Khmer and see the matched part highlighted. A document tab opens PDF, Word or text files in the browser and finds every place a word appears, page by page. A third tab shows how a query is split into syllables. Clean white search interface with tabs, highlighted results and a page viewer."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,400;0,500;0,700;1,400&family=Moul&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
     <style>
-      /* VOICE everyday: a working tool for developers and Khmer speakers
-         IDEA a Khmer–English dictionary page: you look a word up, entries come back with headword, pronunciation and gloss
-         PICTURE the best match drawn large, split into syllables, each marked with its consonant series and onset/vowel/final
-         COLOUR white page, ink, Cambodian flag blue as the dominant band, flag red as the accent (O-series, matches)
-         TYPE Moul for Khmer headwords and the title, Kantumruy Pro for everything else
-         LAYOUT laptop: blue band with title + search across the top; entries left, syllable picture right (sticky); tools in three columns below. phone: band, picture, entries, tools stacked */
+      /* VOICE everyday tool, quiet and exact, in the spirit of text-search-engine's demo
+         IDEA a search box over Khmer text: list, document and explanation, each answering "where does this sound appear?"
+         PICTURE the highlighted results themselves; in the document tab, the page with every hit marked
+         COLOUR white ground, near-black ink, neutral greys; Cambodian blue for marks, focus and the active tab
+         TYPE Kantumruy Pro for Khmer and Latin alike
+         LAYOUT laptop: slim header with tabs, one 960px column for lists, two columns (hits | page) for documents. phone: one column, tabs scroll */
       :root {
         color-scheme: light dark;
-        --bg: light-dark(#ffffff, #0c0f1d);
-        --ink: light-dark(#14161f, #e8eaf3);
-        --muted: light-dark(#5b6072, #a3a9bf);
-        --rule: light-dark(#dde0ea, #262c47);
-        --tint: light-dark(#f2f4fa, #141933);
-        --blue: light-dark(#032ea1, #1b3fae);
-        --blue-ink: light-dark(#032ea1, #8fa8ff);
-        --red: light-dark(#d4001f, #ff5a6e);
-        --on-blue: #ffffff;
+        --bg: light-dark(#ffffff, #0e1014);
+        --ink: light-dark(#16181d, #e6e8ee);
+        --muted: light-dark(#6a7080, #9aa1b2);
+        --line: light-dark(#e6e8ee, #23272f);
+        --soft: light-dark(#f6f7f9, #161920);
+        --blue: light-dark(#032ea1, #7d9bff);
+        --mark-bg: light-dark(#dfe7ff, #1e2b5c);
+        --mark-ink: light-dark(#032ea1, #c9d6ff);
+        --warn-bg: light-dark(#fff4e0, #2b2112);
+        --warn-ink: light-dark(#7a4a00, #ffcf87);
+        --o: light-dark(#c8102e, #ff6b7d);
       }
       :root[data-theme='light'] { color-scheme: light; }
       :root[data-theme='dark'] { color-scheme: dark; }
       * { box-sizing: border-box; min-width: 0; }
       html, body { margin: 0; }
-      body { background: var(--bg); color: var(--ink); font: 16px/1.55 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, sans-serif; overflow-x: clip; }
-      .moul { font-family: 'Moul', 'Kantumruy Pro', serif; font-weight: 400; }
-      .wrap { max-width: 1240px; margin: 0 auto; }
-      .band { padding-block: clamp(24px, 4vw, 48px); padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
+      body { background: var(--bg); color: var(--ink); font: 16px/1.6 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, sans-serif; overflow-x: clip; }
       button, input, select { font: inherit; color: inherit; }
       button { cursor: pointer; }
-      :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+      :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+      mark { background: var(--mark-bg); color: var(--mark-ink); border-radius: 3px; padding: 0 1px; }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 max(4vw, 16px); }
+      .narrow { max-width: 880px; }
 
-      /* Header band */
-      header.band { background: var(--blue); color: var(--on-blue); padding-bottom: 28px; }
-      .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; }
-      h1 { margin: 0; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.25; letter-spacing: 0; }
-      .lede { margin: 6px 0 0; max-width: 60ch; opacity: 0.9; }
-      .lede b { font-weight: 500; }
-      .today { opacity: 0.85; white-space: nowrap; }
-      .search { margin-top: 22px; display: flex; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
-      .search input { flex: 1; border: 0; padding: 14px 18px; font-size: clamp(20px, 2.6vw, 28px); background: transparent; color: #14161f; }
-      .search input:focus-visible { outline: none; }
-      .search:focus-within { box-shadow: 0 0 0 3px var(--red); }
-      .search .clear { border: 0; background: transparent; color: #5b6072; padding: 0 18px; font-size: 15px; }
-      .tryline { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
-      .tryline span { opacity: 0.8; margin-right: 4px; }
-      .tryline button { border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 15px; }
-      .tryline button:hover { background: rgba(255, 255, 255, 0.24); }
-      .filters { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; align-items: center; }
-      .cats { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 6px; overflow: hidden; }
-      .cats button { border: 0; background: transparent; color: #fff; padding: 7px 14px; font-size: 15px; border-right: 1px solid rgba(255, 255, 255, 0.3); }
-      .cats button:last-child { border-right: 0; }
-      .cats button[aria-pressed='true'] { background: #fff; color: var(--blue); font-weight: 500; }
-      .strict { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-      .strict output { font-variant-numeric: tabular-nums; width: 3.2em; }
-      input[type='range'] { accent-color: #fff; width: 170px; }
+      header { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+      .bar { display: flex; align-items: center; gap: 24px; height: 60px; }
+      .brand { font-weight: 600; font-size: 18px; white-space: nowrap; display: flex; gap: 8px; align-items: baseline; }
+      .brand span { color: var(--muted); font-weight: 400; font-size: 15px; }
+      nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+      nav a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 6px; white-space: nowrap; font-size: 15px; }
+      nav a:hover { color: var(--ink); background: var(--soft); }
+      nav a[aria-current='page'] { color: var(--ink); background: var(--soft); font-weight: 500; }
 
-      /* Results + picture */
-      main.band { padding-top: 28px; }
-      .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; align-items: start; }
-      .status { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 4px; }
+      main { padding: 28px 0 56px; }
+      section[hidden] { display: none; }
+      h1 { font-size: clamp(26px, 3vw, 32px); line-height: 1.25; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; }
+      .sub { color: var(--muted); margin: 0 0 20px; }
+      h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+
+      .card { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+      .searchrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--line); }
+      .searchrow svg { flex: none; color: var(--muted); }
+      .searchrow input { flex: 1; border: 0; background: transparent; padding: 10px 0; font-size: 19px; }
+      .searchrow input:focus-visible { outline: none; }
+      .card:focus-within { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); }
+      .x { border: 0; background: var(--soft); border-radius: 6px; width: 32px; height: 32px; color: var(--muted); font-size: 18px; line-height: 1; }
+      .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+      .tools .lbl { color: var(--muted); font-size: 14px; }
+      .chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 12px; font-size: 14px; display: inline-flex; gap: 6px; align-items: baseline; }
+      .chip:hover { border-color: var(--muted); }
+      .chip small { color: var(--muted); font-size: 13px; }
+      .chip.on { border-color: var(--blue); color: var(--blue); }
+      .spacer { flex: 1; }
+      .tol { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; white-space: nowrap; }
+      .tol input { width: 110px; accent-color: var(--blue); }
+      .tol output { font-variant-numeric: tabular-nums; color: var(--ink); width: 2.6em; }
+      .status { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); }
       .status b { color: var(--ink); font-weight: 500; }
-      .entry { display: grid; grid-template-columns: minmax(7.5em, auto) minmax(0, 1fr) auto; gap: 4px 20px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-      .entry .hw { font-size: 24px; line-height: 1.7; grid-row: span 2; }
-      .entry .rom { font-style: italic; color: var(--blue-ink); font-size: 18px; overflow-wrap: anywhere; }
-      .entry .gloss { grid-column: 2; }
-      .entry .cat { color: var(--muted); font-size: 14px; }
-      .entry .fit { grid-column: 3; grid-row: 1 / span 2; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-      .entry .fit strong { display: block; font-size: 20px; font-weight: 500; }
-      .entry .fit small { color: var(--muted); font-size: 13px; }
-      .entry.top .hw { color: var(--red); }
-      .empty { padding: 28px 0; color: var(--muted); }
-      .empty strong { color: var(--ink); font-weight: 500; }
 
-      .picture { position: sticky; top: 16px; background: var(--tint); border-top: 6px solid var(--red); padding: 22px 22px 18px; }
-      .picture h2 { margin: 0 0 14px; font-size: 20px; font-weight: 500; }
-      .heard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0 0 18px; }
-      .heard dt { color: var(--muted); font-size: 14px; padding-top: 4px; }
-      .heard dd { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
-      .heard dd.ph { color: var(--blue-ink); font-style: italic; }
-      .heard dd.sk { letter-spacing: 0.12em; }
-      .match-label { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
-      .match-label b { color: var(--ink); font-weight: 500; }
-      .syls { display: flex; flex-wrap: wrap; gap: 8px; }
-      .syl { background: var(--bg); border: 1px solid var(--rule); border-top: 4px solid var(--blue); padding: 10px 12px 8px; min-width: 92px; flex: 1 1 92px; }
-      .syl.o { border-top-color: var(--red); }
-      .syl .k { font-size: 34px; line-height: 1.6; text-align: center; }
-      .syl .p { text-align: center; font-size: 19px; font-style: italic; color: var(--blue-ink); }
-      .syl.o .p { color: var(--red); }
-      .syl .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 4px; }
+      .rows { list-style: none; margin: 0; padding: 0; max-height: 560px; overflow-y: auto; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 16px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+      .row:last-child { border-bottom: 0; }
+      .row .km { font-size: 18px; }
+      .row .en { color: var(--muted); font-size: 15px; margin-left: 10px; }
+      .row .ph { color: var(--muted); font-style: italic; font-size: 14px; white-space: nowrap; }
+      .row .sc { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); width: 3.2em; text-align: right; }
+      .row .del { border: 0; background: none; color: var(--muted); opacity: 0; font-size: 15px; width: 28px; height: 28px; border-radius: 6px; }
+      .row:hover .del, .row .del:focus-visible { opacity: 1; }
+      .row .del:hover { background: var(--soft); }
+      .empty { padding: 28px 16px; color: var(--muted); }
+      .addform { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--soft); }
+      .addform[hidden] { display: none; }
+      .field { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--bg); width: 100%; }
+      .btn { border: 1px solid var(--blue); background: var(--blue); color: #fff; border-radius: 8px; padding: 8px 16px; font-weight: 500; white-space: nowrap; min-height: 40px; }
+      .btn.ghost { background: transparent; color: var(--blue); }
+      .api { margin-top: 18px; }
+      .api summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+      pre { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; line-height: 1.55; margin: 10px 0 0; }
+
+      /* Document tab */
+      .drop { border: 1.5px dashed var(--line); border-radius: 12px; padding: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+      .drop.over { border-color: var(--blue); background: var(--mark-bg); }
+      .drop p { margin: 0; flex: 1 1 260px; color: var(--muted); }
+      .drop p b { color: var(--ink); font-weight: 500; }
+      .docmeta { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin: 16px 0 12px; }
+      .docmeta .name { font-weight: 600; overflow-wrap: anywhere; }
+      .docmeta .facts { color: var(--muted); font-size: 14px; }
+      .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 14px; font-size: 15px; margin: 0 0 12px; }
+      .progress { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+      .docgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start; margin-top: 16px; }
+      .hits { position: relative; list-style: none; margin: 0; padding: 0; max-height: 620px; overflow-y: auto; }
+      .hit { border-bottom: 1px solid var(--line); }
+      .hit button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 12px 16px; cursor: pointer; }
+      .hit button:hover, .hit.on button { background: var(--soft); }
+      .hit button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+      .hit .where { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+      .hit .pass { font-size: 16px; overflow-wrap: anywhere; }
+      .page { position: sticky; top: 76px; }
+      .pagehead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+      .pagehead select { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; background: var(--bg); }
+      .pagebody { position: relative; padding: 16px 18px; max-height: 560px; overflow-y: auto; font-size: 17px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .pagebody mark.cur { background: var(--blue); color: #fff; }
+
+      /* How it works tab */
+      .steps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; margin: 18px 0 22px; align-items: baseline; }
+      .steps dt { color: var(--muted); font-size: 14px; }
+      .steps dd { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+      .steps dd i { color: var(--blue); }
+      .syls { display: flex; flex-wrap: wrap; gap: 10px; }
+      .syl { border: 1px solid var(--line); border-radius: 10px; border-top: 4px solid var(--blue); padding: 10px 14px; min-width: 104px; flex: 0 1 auto; text-align: center; }
+      .syl.o { border-top-color: var(--o); }
+      .syl .k { font-size: 34px; line-height: 1.6; }
+      .syl .p { font-style: italic; font-size: 19px; color: var(--blue); }
+      .syl.o .p { color: var(--o); }
+      .syl .parts { display: flex; justify-content: center; gap: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
       .syl .parts b { display: block; color: var(--ink); font-weight: 500; font-size: 15px; }
-      .syl .ser { font-size: 13px; text-align: center; color: var(--muted); margin-top: 4px; }
-      .legend { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
-      .legend i { display: inline-block; width: 12px; height: 4px; vertical-align: middle; margin: 0 4px 0 0; }
+      .note { color: var(--muted); font-size: 15px; margin: 14px 0 0; }
+      .twocol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+      .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 12px 0 0; font-size: 15px; }
+      .kv dt, .kv dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+      .kv dt { color: var(--muted); padding-right: 14px; white-space: nowrap; }
+      .kv dd { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
-      /* Tools */
-      .tools { background: var(--tint); border-top: 1px solid var(--rule); }
-      .tools .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-      .tools h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
-      .tools p.note { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
-      label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
-      .field { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); }
-      .btn { margin-top: 14px; border: 0; background: var(--blue); color: #fff; padding: 11px 18px; border-radius: 4px; font-weight: 500; min-height: 44px; }
-      .btn:hover { filter: brightness(1.15); }
-      .btn.ghost { background: transparent; color: var(--blue-ink); border: 1px solid currentColor; }
-      .preview { margin-top: 10px; font-size: 15px; color: var(--muted); }
-      .preview em { color: var(--blue-ink); }
-      .rows { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; font-size: 15px; }
-      .rows dt, .rows dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--rule); }
-      .rows dt { color: var(--muted); white-space: nowrap; }
-      .rows dd { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-      .rows dd.km { font-size: 17px; }
-      footer.band { padding-block: 20px; color: var(--muted); font-size: 14px; }
-      footer code { font-size: 14px; }
-
-      @media (max-width: 900px) {
-        .grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-        .picture { position: static; }
-        .tools .grid3 { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+      @media (max-width: 820px) {
+        .docgrid, .twocol { grid-template-columns: minmax(0, 1fr); }
+        .page { position: static; }
       }
       @media (max-width: 600px) {
-        .entry { grid-template-columns: minmax(0, 1fr) auto; }
-        .entry .hw { grid-row: auto; grid-column: 1; }
-        .entry .rom, .entry .gloss { grid-column: 1 / -1; }
-        .entry .fit { grid-column: 2; grid-row: 1; }
-        input[type='range'] { width: 120px; }
-        .cats { border: 0; gap: 6px; overflow: visible; }
-        .cats button { border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; }
-        .cats button:last-child { border-right: 1px solid rgba(255, 255, 255, 0.45); }
-        .syl .k { font-size: 28px; }
+        .bar { flex-wrap: wrap; height: auto; gap: 4px; padding-block: 10px 6px; }
+        nav { width: 100%; }
+        .page { top: 0; }
+        .row { grid-template-columns: minmax(0, 1fr) auto auto; }
+        .row .ph { grid-column: 1; grid-row: 2; }
+        .row .en { display: block; margin: 0; }
+        .row .del { opacity: 1; }
+        .addform { grid-template-columns: minmax(0, 1fr); }
+        .spacer { display: none; }
       }
     </style>
   </head>
   <body>
-    <header class="band">
-      <div class="wrap">
-        <div class="head">
-          <div>
-            <h1 class="moul">ស្វែងរកតាមសំឡេង</h1>
-            <p class="lede"><b>khmer-fuzzy</b> finds Khmer words by how they sound. Type Khmer script or Khmerglish, spelled however you like.</p>
-          </div>
-          <div class="today" id="today"></div>
-        </div>
-
-        <div class="search">
-          <input id="q" type="search" value="pnom pen" autocomplete="off" spellcheck="false" aria-label="Search Khmer or Khmerglish" placeholder="sursdey, pnom pen, កំពងចាម…" />
-          <button class="clear" id="clear" type="button">Clear</button>
-        </div>
-
-        <div class="tryline" id="presets"><span>Try</span></div>
-
-        <div class="filters">
-          <div class="cats" id="cats" role="group" aria-label="Category"></div>
-          <label class="strict" for="th" style="margin: 0; color: inherit; font-size: 15px">
-            Tolerance
-            <input id="th" type="range" min="0.15" max="0.75" step="0.05" value="0.45" />
-            <output id="th-out" for="th">0.45</output>
-          </label>
-        </div>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">khmer-fuzzy <span>ស្វែងរកតាមសំឡេង</span></div>
+        <nav aria-label="Demo sections">
+          <a href="#list" data-tab="list">List search</a>
+          <a href="#document" data-tab="document">Document search</a>
+          <a href="#how" data-tab="how">How it works</a>
+        </nav>
       </div>
     </header>
 
-    <main class="band">
-      <div class="wrap grid">
-        <section aria-live="polite">
-          <div class="status"><span id="status-left"></span><span id="status-right"></span></div>
-          <div id="results"></div>
-        </section>
-
-        <aside class="picture" id="picture" aria-label="How the query was heard"></aside>
-      </div>
-    </main>
-
-    <section class="band tools">
-      <div class="wrap grid3">
-        <div>
-          <h2>Add a word</h2>
-          <p class="note">It joins the search index right away.</p>
-          <form id="add">
-            <label for="add-km">Khmer</label>
-            <input class="field" id="add-km" type="text" placeholder="កាហ្វេទឹកដោះគោ" required />
-            <label for="add-en">Meaning</label>
-            <input class="field" id="add-en" type="text" placeholder="Iced milk coffee" />
-            <label for="add-cat">Category</label>
-            <select class="field" id="add-cat">
-              <option value="food">Food</option>
-              <option value="place">Place</option>
-              <option value="city">City</option>
-              <option value="greeting">Greeting</option>
-              <option value="phrase">Phrase</option>
-            </select>
-            <div class="preview" id="add-preview">Sounds like <em>—</em></div>
-            <button class="btn" type="submit">Add to index</button>
+    <main class="wrap">
+      <!-- List search -->
+      <section id="tab-list" class="narrow" style="margin: 0 auto">
+        <h1>Find Khmer words by how they sound</h1>
+        <p class="sub">Type Khmer, Khmerglish or English, spelled however you like. The part that matched is highlighted.</p>
+        <div class="card">
+          <div class="searchrow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="lq" type="search" autocomplete="off" spellcheck="false" aria-label="Search the word list" placeholder="pnom pen, sursdey, កំពងចាម…" />
+            <button class="x" id="lq-clear" type="button" aria-label="Clear search">×</button>
+          </div>
+          <div class="tools">
+            <span class="lbl">Try</span>
+            <span id="list-presets" style="display: contents"></span>
+            <span class="spacer"></span>
+            <button class="chip" id="add-toggle" type="button" aria-expanded="false">+ Add word</button>
+            <label class="tol" for="ltol">Tolerance <input id="ltol" type="range" min="0.15" max="0.7" step="0.05" value="0.45" /><output id="ltol-out">0.45</output></label>
+          </div>
+          <form class="addform" id="addform" hidden>
+            <input class="field" id="add-km" placeholder="Khmer, e.g. កាហ្វេទឹកដោះគោ" required aria-label="Khmer word" />
+            <input class="field" id="add-en" placeholder="Meaning, e.g. Iced milk coffee" aria-label="Meaning" />
+            <button class="btn" type="submit">Add</button>
           </form>
+          <div class="status"><span id="list-count"></span><span id="list-time"></span></div>
+          <ul class="rows" id="list-rows" aria-live="polite"></ul>
         </div>
+        <details class="api">
+          <summary>The code behind this list</summary>
+          <pre id="list-code"></pre>
+        </details>
+      </section>
 
-        <div>
-          <h2>Speed check</h2>
-          <p class="note">Builds an index of 10,000 records in this browser tab and times five searches.</p>
-          <button class="btn ghost" id="bench" type="button">Time 10,000 records</button>
-          <dl class="rows" id="bench-out"></dl>
+      <!-- Document search -->
+      <section id="tab-document" hidden>
+        <h1>Search inside a document</h1>
+        <p class="sub">Open a PDF, Word or text file. It's read in this browser tab and never uploaded.</p>
+        <div class="drop" id="drop">
+          <p><b>Drop a .pdf, .docx or .txt file here</b>, or choose one. A sample document is open now.</p>
+          <label class="btn" for="file" style="cursor: pointer">Choose file</label>
+          <input id="file" type="file" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm" hidden />
+          <button class="btn ghost" id="use-sample" type="button">Sample document</button>
         </div>
-
-        <div>
-          <h2>Text tools</h2>
-          <p class="note">Cleanup, clusters and numbers for any Khmer text.</p>
-          <label for="tt">Text or number</label>
-          <input class="field" id="tt" type="text" value="ស្រ្តី​ទិញ ១២៥០០ រៀល" />
-          <dl class="rows" id="tt-out"></dl>
+        <div class="progress" id="progress" hidden></div>
+        <div class="docmeta"><span class="name" id="doc-name"></span><span class="facts" id="doc-facts"></span></div>
+        <div class="warn" id="doc-warn" hidden></div>
+        <div class="card">
+          <div class="searchrow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="dq" type="search" autocomplete="off" spellcheck="false" aria-label="Search the document" value="phnom penh" />
+            <button class="x" id="dq-clear" type="button" aria-label="Clear search">×</button>
+          </div>
+          <div class="tools">
+            <span class="lbl">Try</span>
+            <span id="doc-presets" style="display: contents"></span>
+            <span class="spacer"></span>
+            <label class="tol" for="dtol">Tolerance <input id="dtol" type="range" min="0.1" max="0.45" step="0.05" value="0.25" /><output id="dtol-out">0.25</output></label>
+          </div>
+          <div class="status"><span id="doc-count"></span><span id="doc-time"></span></div>
         </div>
-      </div>
-    </section>
+        <div class="docgrid">
+          <div class="card"><ul class="hits" id="hits" aria-live="polite"></ul></div>
+          <div class="card page">
+            <div class="pagehead"><label for="page-pick">Showing</label><select id="page-pick"></select></div>
+            <div class="pagebody" id="page-body"></div>
+          </div>
+        </div>
+      </section>
 
-    <footer class="band">
-      <div class="wrap">Sample word list of 32 everyday Khmer words and places. Build with <code>npm run build</code>, then reload to see library changes.</div>
-    </footer>
+      <!-- How it works -->
+      <section id="tab-how" class="narrow" style="margin: 0 auto" hidden>
+        <h1>How it hears a word</h1>
+        <p class="sub">Every query and every record becomes a sound spelling. Matching compares sounds, not letters.</p>
+        <div class="card">
+          <div class="searchrow">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="hq" type="search" autocomplete="off" spellcheck="false" aria-label="Word to explain" value="បាត់ដំបង" />
+          </div>
+          <div class="tools"><span class="lbl">Try</span><span id="how-presets" style="display: contents"></span></div>
+          <div style="padding: 4px 16px 18px" id="how-out"></div>
+        </div>
+        <div class="twocol">
+          <div>
+            <h2>Text tools</h2>
+            <p class="note" style="margin-top: 0">Cleanup, clusters and numbers for any Khmer text.</p>
+            <input class="field" id="tt" style="margin-top: 10px" value="ស្រ្តី​ទិញ ១២៥០០ រៀល" aria-label="Text for the text tools" />
+            <dl class="kv" id="tt-out"></dl>
+          </div>
+          <div>
+            <h2>Speed check</h2>
+            <p class="note" style="margin-top: 0">Builds a 10,000-record index here and times five searches.</p>
+            <button class="btn ghost" id="bench" type="button" style="margin-top: 10px">Time 10,000 records</button>
+            <dl class="kv" id="bench-out"></dl>
+          </div>
+        </div>
+      </section>
+    </main>
 
     <script type="module">
       import {
-        createKhmerSearch, formatKhmerDate, formatRiel, isKhmer, khmerRatio, normalizeKhmer,
-        numberToWords, parseKhmerSyllables, splitClusters, toArabicDigits, toPhonetic, toSkeleton,
+        checkExtractedKhmer, createKhmerSearch, findMatches, formatRiel, highlight, khmerRatio, normalizeKhmer,
+        numberToWords, parseKhmerSyllables, searchDocument, splitClusters, toArabicDigits, toPhonetic, toSkeleton,
       } from '../dist/index.js';
 
       {
-        const WORDS = [
-          ['សួស្តី', 'Hello', 'greeting'], ['អរគុណ', 'Thank you', 'greeting'], ['អរគុណច្រើន', 'Thank you very much', 'greeting'],
-          ['ជម្រាបសួរ', 'Formal hello', 'greeting'], ['ជម្រាបលា', 'Formal goodbye', 'greeting'], ['សូមស្វាគមន៍', 'Welcome', 'greeting'],
-          ['ភ្នំពេញ', 'Phnom Penh, the capital', 'city'], ['សៀមរាប', 'Siem Reap', 'city'], ['ព្រៃវែង', 'Prey Veng', 'city'],
-          ['កំពង់ចាម', 'Kampong Cham', 'city'], ['កំពត', 'Kampot', 'city'], ['បាត់ដំបង', 'Battambang', 'city'],
-          ['ព្រះសីហនុ', 'Sihanoukville', 'city'], ['តាកែវ', 'Takeo', 'city'], ['កែប', 'Kep', 'city'],
-          ['កោះកុង', 'Koh Kong', 'city'], ['កណ្តាល', 'Kandal', 'city'], ['ផ្សារថ្មី', 'Central Market', 'place'],
-          ['វត្តភ្នំ', 'Wat Phnom', 'place'], ['ព្រះបរមរាជវាំង', 'Royal Palace', 'place'], ['អង្គរវត្ត', 'Angkor Wat', 'place'],
-          ['សាលា', 'School', 'place'], ['បាយសាច់ជ្រូក', 'Pork and rice', 'food'], ['នំបញ្ចុក', 'Khmer rice noodles', 'food'],
-          ['សម្លម្ជូរ', 'Sour soup', 'food'], ['អាម៉ុកត្រី', 'Fish amok', 'food'], ['គុយទាវ', 'Kuy teav noodle soup', 'food'],
-          ['ឡុកឡាក់', 'Beef lok lak', 'food'], ['ប្រហុក', 'Prahok, fermented fish', 'food'], ['ចម្រៀងខ្មែរ', 'Khmer song', 'phrase'],
-          ['ខ្ញុំស្រឡាញ់កម្ពុជា', 'I love Cambodia', 'phrase'], ['តម្លៃប៉ុន្មាន', 'How much is it?', 'phrase'],
-        ];
-        const PRESETS = ['sursdey', 'pnom pen', 'bay chrouk', 'kampong cham', 'កំពងចាម', 'num banh chok', 'angkor', 'orkun', 'ចំរៀង'];
-        const CATS = [['all', 'All'], ['city', 'Cities'], ['place', 'Places'], ['food', 'Food'], ['greeting', 'Greetings'], ['phrase', 'Phrases']];
-
-        const records = WORDS.map(([km, en, category]) => ({ km, en, category }));
-        const index = createKhmerSearch(records, { keys: [{ name: 'km', weight: 2 }, { name: 'en', weight: 1 }], limit: 30 });
-        let threshold = 0.45;
-        let cat = 'all';
-
         const $ = (id) => document.getElementById(id);
         const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-        const q = $('q');
+        const chips = (el, list, onPick) => {
+          el.innerHTML = list.map(([q, tag]) => `<button type="button" class="chip" data-q="${esc(q)}">${esc(q)}${tag ? ` <small>${esc(tag)}</small>` : ''}</button>`).join('');
+          el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) onPick(b.dataset.q); });
+        };
+        const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-        $('today').textContent = formatKhmerDate(new Date(), { weekday: true });
-
-        $('presets').insertAdjacentHTML('beforeend', PRESETS.map((p) => `<button type="button" data-q="${esc(p)}">${esc(p)}</button>`).join(''));
-        $('presets').addEventListener('click', (e) => {
-          const b = e.target.closest('button');
-          if (b) { q.value = b.dataset.q; run(); }
-        });
-
-        function drawCats() {
-          $('cats').innerHTML = CATS.map(([v, l]) => `<button type="button" data-c="${v}" aria-pressed="${v === cat}">${l}</button>`).join('');
+        /* ---------- Tabs ---------- */
+        function showTab() {
+          const tab = (location.hash.slice(1) || 'list').split('?')[0];
+          const name = ['list', 'document', 'how'].includes(tab) ? tab : 'list';
+          for (const t of ['list', 'document', 'how']) $(`tab-${t}`).hidden = t !== name;
+          document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === name ? 'page' : 'false'));
         }
-        $('cats').addEventListener('click', (e) => {
-          const b = e.target.closest('button');
-          if (b) { cat = b.dataset.c; drawCats(); run(); }
-        });
+        window.addEventListener('hashchange', showTab);
 
-        $('th').addEventListener('input', (e) => {
-          threshold = Number(e.target.value);
-          $('th-out').textContent = threshold.toFixed(2);
-          run();
-        });
-        $('clear').addEventListener('click', () => { q.value = ''; q.focus(); run(); });
-        q.addEventListener('input', run);
+        /* ---------- List search ---------- */
+        const WORDS = [
+          ['សួស្តី', 'Hello'], ['អរគុណ', 'Thank you'], ['អរគុណច្រើន', 'Thank you very much'], ['ជម្រាបសួរ', 'Formal hello'],
+          ['ជម្រាបលា', 'Formal goodbye'], ['សូមស្វាគមន៍', 'Welcome'], ['ភ្នំពេញ', 'Phnom Penh, the capital'], ['សៀមរាប', 'Siem Reap'],
+          ['ព្រៃវែង', 'Prey Veng'], ['កំពង់ចាម', 'Kampong Cham'], ['កំពង់ឆ្នាំង', 'Kampong Chhnang'], ['កំពត', 'Kampot'],
+          ['បាត់ដំបង', 'Battambang'], ['ព្រះសីហនុ', 'Sihanoukville'], ['តាកែវ', 'Takeo'], ['កែប', 'Kep'], ['កោះកុង', 'Koh Kong'],
+          ['កណ្តាល', 'Kandal'], ['ផ្សារថ្មី', 'Central Market'], ['វត្តភ្នំ', 'Wat Phnom'], ['ព្រះបរមរាជវាំង', 'Royal Palace'],
+          ['អង្គរវត្ត', 'Angkor Wat'], ['សាលារៀន', 'School'], ['មន្ទីរពេទ្យ', 'Hospital'], ['បាយសាច់ជ្រូក', 'Pork and rice'],
+          ['នំបញ្ចុក', 'Khmer rice noodles'], ['សម្លម្ជូរ', 'Sour soup'], ['អាម៉ុកត្រី', 'Fish amok'], ['គុយទាវ', 'Kuy teav noodle soup'],
+          ['ឡុកឡាក់', 'Beef lok lak'], ['ចម្រៀងខ្មែរ', 'Khmer song'], ['ខ្ញុំស្រឡាញ់កម្ពុជា', 'I love Cambodia'], ['តម្លៃប៉ុន្មាន', 'How much is it?'],
+        ];
+        let records = WORDS.map(([km, en]) => ({ km, en }));
+        const KEYS = [{ name: 'km', weight: 2 }, 'en'];
+        let listIndex = createKhmerSearch(records, { keys: KEYS, limit: 50 });
+        let listTol = 0.45;
+        const lq = $('lq');
 
-        const CAT_LABEL = Object.fromEntries(CATS);
-        const FIELD_LABEL = { km: 'matched the Khmer', en: 'matched the meaning' };
-
-        function entryHtml(r, i, browsing) {
-          const ph = toPhonetic(r.item.km);
-          const fit = browsing ? '' : `<div class="fit"><strong>${Math.round((1 - r.score) * 100)}%</strong><small>${esc(FIELD_LABEL[r.matchedField] || '')}</small></div>`;
-          return `<article class="entry${i === 0 && !browsing ? ' top' : ''}">
-            <div class="hw moul">${esc(r.item.km)}</div>
-            <div class="rom">/${esc(ph)}/</div>
-            ${fit}
-            <div class="gloss">${esc(r.item.en)} <span class="cat">${esc(CAT_LABEL[r.item.category] || r.item.category)}</span></div>
-          </article>`;
+        function rowHtml(r, i) {
+          const { item, ranges = [], matchedField, score } = r;
+          const km = matchedField === 'km' ? highlight(item.km, ranges) : esc(item.km);
+          const en = matchedField === 'en' ? highlight(item.en, ranges) : esc(item.en);
+          return `<li class="row"><div><span class="km">${km}</span><span class="en">${en}</span></div>
+            <span class="ph">/${esc(toPhonetic(item.km))}/</span>
+            ${score === undefined ? '<span></span>' : `<span class="sc">${Math.round((1 - score) * 100)}%</span>`}
+            <button class="del" type="button" data-km="${esc(item.km)}" aria-label="Remove ${esc(item.km)}">✕</button></li>`;
         }
 
-        function drawPicture(query, best) {
-          const ph = toPhonetic(query);
-          const sk = toSkeleton(ph);
-          let html = `<h2>How it heard you</h2>
-            <dl class="heard">
-              <dt>You typed</dt><dd>${esc(query || '—')}</dd>
-              <dt>Sounds like</dt><dd class="ph">${esc(ph || '—')}</dd>
-              <dt>Consonants</dt><dd class="sk">${esc(sk || '—')}</dd>
-            </dl>`;
-          if (best) {
-            const syls = parseKhmerSyllables(normalizeKhmer(best.km).replace(/\s+/g, ''));
-            html += `<div class="match-label">Best match <b class="moul">${esc(best.km)}</b>, syllable by syllable</div>
-              <div class="syls">${syls.map((s) => `
-                <div class="syl ${s.register === 2 ? 'o' : ''}">
-                  <div class="k">${esc(s.raw)}</div>
-                  <div class="p">${esc(s.phonetic)}</div>
-                  <div class="parts"><span><b>${esc(s.onset || '·')}</b>start</span><span><b>${esc(s.vowel || '·')}</b>vowel</span><span><b>${esc(s.coda || '·')}</b>end</span></div>
-                  <div class="ser">${s.register === 2 ? 'O-series' : 'A-series'}</div>
-                </div>`).join('')}</div>
-              <p class="legend"><i style="background:var(--blue)"></i>A-series consonants and <i style="background:var(--red)"></i>O-series consonants give the same vowel sign different sounds: ា reads "a" after ក but "ea" after គ.</p>`;
+        function runList() {
+          const q = lq.value.trim();
+          const url = new URL(location.href);
+          q ? url.searchParams.set('q', q) : url.searchParams.delete('q');
+          history.replaceState(null, '', url);
+          if (!q) {
+            $('list-count').innerHTML = `<b>${records.length}</b> words`;
+            $('list-time').textContent = 'Live fuzzy matching with highlights';
+            $('list-rows').innerHTML = records.map((item, i) => rowHtml({ item }, i)).join('');
           } else {
-            html += `<p class="legend">No match yet. Each Khmer match is split into syllables here.</p>`;
+            const t0 = performance.now();
+            const res = listIndex.search(q, { threshold: listTol });
+            const ms = performance.now() - t0;
+            $('list-count').innerHTML = `<b>${res.length}</b> of ${records.length} match`;
+            $('list-time').textContent = `${ms.toFixed(2)} ms`;
+            $('list-rows').innerHTML = res.length ? res.map(rowHtml).join('') : `<li class="empty">Nothing close enough. Raise the tolerance to allow looser matches.</li>`;
           }
-          $('picture').innerHTML = html;
+          $('list-code').textContent =
+`import { createKhmerSearch, highlight } from 'khmer-fuzzy';
+
+const index = createKhmerSearch(words, { keys: [{ name: 'km', weight: 2 }, 'en'] });
+const [top] = index.search(${JSON.stringify(q || 'pnom pen')}, { threshold: ${listTol} });
+
+top.matchedField   // 'km'
+top.ranges         // where it matched, e.g. [{ start: 0, end: 7 }]
+highlight(top.item[top.matchedField], top.ranges)   // '<mark>ភ្នំពេញ</mark>'`;
         }
 
-        function run() {
-          const query = q.value.trim();
-          const pool = cat === 'all' ? records : records.filter((r) => r.category === cat);
-          if (!query) {
-            $('status-left').innerHTML = `<b>${pool.length}</b> words`;
-            $('status-right').textContent = `${index.size()} in the index`;
-            $('results').innerHTML = pool.map((item, i) => entryHtml({ item }, i, true)).join('');
-            drawPicture('', null);
-            return;
+        chips($('list-presets'), [['pnom pen', 'Khmerglish'], ['sursdey', 'typo'], ['កំពងចាម', 'misspelt'], ['bay chrouk', 'two words'], ['phnom', 'part'], ['cambodia', 'English']], (q) => { lq.value = q; runList(); });
+        lq.addEventListener('input', runList);
+        $('lq-clear').addEventListener('click', () => { lq.value = ''; lq.focus(); runList(); });
+        $('ltol').addEventListener('input', (e) => { listTol = Number(e.target.value); $('ltol-out').textContent = listTol.toFixed(2); runList(); });
+        $('add-toggle').addEventListener('click', (e) => {
+          const f = $('addform'); f.hidden = !f.hidden; e.currentTarget.setAttribute('aria-expanded', String(!f.hidden));
+          if (!f.hidden) $('add-km').focus();
+        });
+        $('addform').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const km = $('add-km').value.trim();
+          if (!km) return;
+          const rec = { km, en: $('add-en').value.trim() || 'Added by you' };
+          records.unshift(rec);
+          listIndex.add(rec);
+          $('add-km').value = ''; $('add-en').value = '';
+          lq.value = toPhonetic(km) || km;
+          runList();
+        });
+        $('list-rows').addEventListener('click', (e) => {
+          const b = e.target.closest('.del');
+          if (!b) return;
+          const km = b.dataset.km;
+          records = records.filter((r) => r.km !== km);
+          listIndex.remove((item) => item.km === km);
+          runList();
+        });
+
+        /* ---------- Document search ---------- */
+        const SAMPLE = {
+          name: 'Sample document (3 pages)',
+          paged: true,
+          pages: [
+            'ដំណើរកម្សាន្តនៅខេត្តសៀមរាប\n\nកាលពីសប្តាហ៍មុន ខ្ញុំបានធ្វើដំណើរទៅខេត្តសៀមរាបជាមួយគ្រួសារ។ យើងបានទៅលេងប្រាសាទអង្គរវត្ត និងប្រាសាទបាយ័ន។ ពេលព្រឹក យើងញ៉ាំនំបញ្ចុកនៅផ្សារចាស់ ហើយពេលល្ងាចយើងញ៉ាំអាម៉ុកត្រី។ អាកាសធាតុក្តៅណាស់ ប៉ុន្តែយើងសប្បាយចិត្តខ្លាំង។\n\nWe also took a tuk-tuk to Angkor Wat at sunrise, then drove back to Phnom Penh.',
+            'សេចក្តីជូនដំណឹងពីក្រសួងសុខាភិបាល\n\nក្រសួងសុខាភិបាលបានប្រកាសថា មន្ទីរពេទ្យកាល់ម៉ែតនឹងបើកផ្នែកថ្មីសម្រាប់កុមារ។ អ្នកជំងឺអាចទាក់ទងតាមទូរស័ព្ទ ឬមកដោយផ្ទាល់នៅរាជធានីភ្នំពេញ។ មន្ទីរពេទ្យបើកពីម៉ោង ៧ ព្រឹក ដល់ម៉ោង ៥ ល្ងាច។\n\nCalmette Hospital is on Monivong Boulevard in Phnom Penh.',
+            'តម្លៃកសិផលប្រចាំខែ\n\nតម្លៃអង្ករនៅខេត្តបាត់ដំបងបានកើនឡើងក្នុងខែនេះ។ កសិករជាច្រើនសង្ឃឹមថា ទឹកភ្លៀងនឹងល្អសម្រាប់រដូវប្រមូលផលខាងមុខ។ ម្រេចកំពតនៅតែមានតម្លៃខ្ពស់នៅផ្សារថ្មី ហើយត្រូវបាននាំចេញទៅបរទេស។ ឈ្មួញនៅភ្នំពេញនិយាយថា តម្រូវការម្រេចកើនឡើងរៀងរាល់ឆ្នាំ។',
+          ],
+        };
+        let doc = SAMPLE;
+        let hits = [];
+        let curHit = -1;
+        let curPage = 0;
+        let docTol = 0.25;
+        const dq = $('dq');
+
+        const pageLabel = (p) => (doc.paged ? `Page ${p + 1}` : doc.pages.length > 1 ? `Part ${p + 1}` : 'Whole document');
+
+        function describeDoc() {
+          const chars = doc.pages.reduce((a, p) => a + p.length, 0);
+          $('doc-name').textContent = doc.name;
+          $('doc-facts').textContent = `${doc.paged ? `${doc.pages.length} ${doc.pages.length === 1 ? 'page' : 'pages'}, ` : ''}${chars.toLocaleString('en-US')} characters, ${Math.round(khmerRatio(doc.pages.join('')) * 100)}% Khmer`;
+          const check = checkExtractedKhmer(doc.pages.join('\n'));
+          let msg = '';
+          if (chars === 0) msg = 'No text could be read from this file. It may be a scanned image, which needs OCR before it can be searched.';
+          else if (check === 'suspect') msg = "This file's Khmer text is damaged: many vowel signs and subscripts are missing or out of order, which happens with PDFs made from some fonts. Search still finds a lot, but some words will be missed. The Word (.docx) version of the document will search fully.";
+          else if (check === 'no-khmer') msg = 'No Khmer letters were found. If the document shows Khmer, it was typed in a legacy font such as Limon, so its text is Latin underneath. Khmerglish and English words can still be found.';
+          $('doc-warn').hidden = !msg;
+          $('doc-warn').textContent = msg;
+          $('page-pick').innerHTML = doc.pages.map((_, i) => `<option value="${i}">${pageLabel(i)}</option>`).join('');
+        }
+
+        function drawPage() {
+          $('page-pick').value = String(curPage);
+          const text = doc.pages[curPage] ?? '';
+          const onPage = hits.map((h, i) => [h, i]).filter(([h]) => h.page === curPage);
+          let html = highlight(text, onPage.map(([h]) => h));
+          const body = $('page-body');
+          body.innerHTML = html || '<span style="color:var(--muted)">This page has no text.</span>';
+          body.querySelectorAll('mark').forEach((m, k) => {
+            const idx = onPage[k]?.[1];
+            if (idx !== undefined) { m.dataset.hit = String(idx); if (idx === curHit) m.classList.add('cur'); }
+          });
+          // Scroll only the page viewer, never the window.
+          const cur = body.querySelector('mark.cur');
+          body.scrollTop = cur ? Math.max(0, cur.offsetTop - body.clientHeight / 2) : 0;
+        }
+
+        function runDoc() {
+          const q = dq.value.trim();
+          if (!q) {
+            hits = [];
+            $('doc-count').innerHTML = 'Type a word to find it in the document';
+            $('doc-time').textContent = '';
+            $('hits').innerHTML = '';
+            curHit = -1; drawPage(); return;
           }
           const t0 = performance.now();
-          let res = index.search(query, { threshold });
+          hits = searchDocument(doc.pages, q, { threshold: docTol, limit: 500 });
           const ms = performance.now() - t0;
-          if (cat !== 'all') res = res.filter((r) => r.item.category === cat);
-          $('status-left').innerHTML = `<b>${res.length}</b> ${res.length === 1 ? 'match' : 'matches'}`;
-          $('status-right').textContent = `${ms.toFixed(2)} ms across ${index.size()} words`;
-          $('results').innerHTML = res.length
-            ? res.slice(0, 15).map((r, i) => entryHtml(r, i, false)).join('')
-            : `<div class="empty"><strong>Nothing close enough.</strong> Raise the tolerance to allow looser matches${cat !== 'all' ? ', or switch the category to All' : ''}.</div>`;
-          drawPicture(query, res[0]?.item ?? null);
+          const pagesHit = new Set(hits.map((h) => h.page)).size;
+          $('doc-count').innerHTML = hits.length ? `<b>${hits.length}</b> ${hits.length === 1 ? 'place' : 'places'}${doc.pages.length > 1 ? ` on ${pagesHit} ${pagesHit === 1 ? (doc.paged ? 'page' : 'part') : doc.paged ? 'pages' : 'parts'}` : ''}` : 'No places found';
+          $('doc-time').textContent = `${ms.toFixed(1)} ms`;
+          $('hits').innerHTML = hits.length
+            ? hits.map((h, i) => `<li class="hit" data-i="${i}"><button type="button"><div class="where"><span>${pageLabel(h.page)}</span><span>${Math.round((1 - h.score) * 100)}%</span></div>
+                <div class="pass">${h.passage.truncatedStart ? '… ' : ''}${highlight(h.passage.text, [h.passage.hit])}${h.passage.truncatedEnd ? ' …' : ''}</div></button></li>`).join('')
+            : `<li class="empty">Nothing in this document sounds like “${esc(q)}”. Raise the tolerance to allow looser matches.</li>`;
+          selectHit(hits.length ? 0 : -1, false);
         }
 
-        // Add a word
-        const addKm = $('add-km');
-        addKm.addEventListener('input', () => {
-          const p = toPhonetic(addKm.value);
-          $('add-preview').innerHTML = `Sounds like <em>${esc(p || '—')}</em>${p ? `, consonants ${esc(toSkeleton(p))}` : ''}`;
-        });
-        $('add').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const km = addKm.value.trim();
-          if (!km) return;
-          const rec = { km, en: $('add-en').value.trim() || 'Added by you', category: $('add-cat').value };
-          records.unshift(rec);
-          index.add(rec);
-          addKm.value = '';
-          $('add-en').value = '';
-          $('add-preview').innerHTML = 'Sounds like <em>—</em>';
-          q.value = toPhonetic(km) || km;
-          cat = 'all';
-          drawCats();
-          run();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        function selectHit(i, scroll = true) {
+          curHit = i;
+          document.querySelectorAll('.hit').forEach((li) => li.classList.toggle('on', Number(li.dataset.i) === i));
+          if (i >= 0) curPage = hits[i].page;
+          drawPage();
+          const li = scroll && i >= 0 ? document.querySelector(`.hit[data-i="${i}"]`) : null;
+          if (li) { const list = $('hits'); list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 2); }
+        }
 
-        // Speed check
+        $('hits').addEventListener('click', (e) => { const li = e.target.closest('.hit'); if (li) selectHit(Number(li.dataset.i), false); });
+        $('page-body').addEventListener('click', (e) => { const m = e.target.closest('mark[data-hit]'); if (m) selectHit(Number(m.dataset.hit)); });
+        $('page-pick').addEventListener('change', (e) => { curPage = Number(e.target.value); curHit = hits.findIndex((h) => h.page === curPage); selectHit(curHit, true); });
+        dq.addEventListener('input', debounce(runDoc, 120));
+        $('dq-clear').addEventListener('click', () => { dq.value = ''; dq.focus(); runDoc(); });
+        $('dtol').addEventListener('input', (e) => { docTol = Number(e.target.value); $('dtol-out').textContent = docTol.toFixed(2); runDoc(); });
+        chips($('doc-presets'), [['phnom penh', 'Khmerglish'], ['angkor wat', ''], ['num banh chok', ''], ['calmette', 'English'], ['ម្រេចកំពត', 'Khmer'], ['battambang', '']], (q) => { dq.value = q; runDoc(); });
+
+        // File reading: everything happens in the browser.
+        const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+        const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+        const progress = (msg) => { const p = $('progress'); p.hidden = !msg; p.textContent = msg || ''; };
+        const loadScript = (src) => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error(`Could not load ${src}`)); document.head.append(s); });
+
+        async function readPdf(buf) {
+          progress('Loading the PDF reader…');
+          const pdfjs = await import(`${PDFJS}pdf.min.mjs`);
+          pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
+          const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+          const pages = [];
+          for (let n = 1; n <= pdf.numPages; n++) {
+            progress(`Reading page ${n} of ${pdf.numPages}…`);
+            const content = await (await pdf.getPage(n)).getTextContent();
+            pages.push(content.items.map((it) => (it.str ?? '') + (it.hasEOL ? '\n' : '')).join(''));
+          }
+          return { pages, paged: true };
+        }
+
+        async function readDocx(buf) {
+          progress('Loading the Word reader…');
+          if (!window.JSZip) await loadScript(JSZIP);
+          const zip = await window.JSZip.loadAsync(buf);
+          const file = zip.file('word/document.xml');
+          if (!file) throw new Error('This .docx has no document text.');
+          const xml = new DOMParser().parseFromString(await file.async('string'), 'application/xml');
+          const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+          const pages = [''];
+          let breaks = 0;
+          for (const p of xml.getElementsByTagNameNS(W, 'p')) {
+            let line = '';
+            for (const el of p.getElementsByTagNameNS(W, '*')) {
+              if (el.localName === 't') line += el.textContent;
+              else if (el.localName === 'tab') line += '\t';
+              else if (el.localName === 'br' && el.getAttributeNS(W, 'type') !== 'page') line += '\n';
+              else if ((el.localName === 'br' && el.getAttributeNS(W, 'type') === 'page') || el.localName === 'lastRenderedPageBreak') {
+                pages[pages.length - 1] += line; line = ''; pages.push(''); breaks++;
+              }
+            }
+            pages[pages.length - 1] += line + '\n';
+          }
+          return { pages: pages.filter((p, i) => p.trim() || i === 0), paged: breaks > 0 };
+        }
+
+        async function openFile(file) {
+          try {
+            const ext = file.name.toLowerCase().split('.').pop();
+            let read;
+            if (ext === 'pdf') read = await readPdf(await file.arrayBuffer());
+            else if (ext === 'docx') read = await readDocx(await file.arrayBuffer());
+            else if (ext === 'doc') throw new Error('Old .doc files are not supported. Save it as .docx or PDF first.');
+            else {
+              let text = await file.text();
+              if (ext === 'html' || ext === 'htm') text = new DOMParser().parseFromString(text, 'text/html').body.textContent ?? '';
+              read = { pages: [text], paged: false };
+            }
+            progress('');
+            doc = { name: file.name, ...read };
+            curPage = 0;
+            describeDoc();
+            runDoc();
+          } catch (err) {
+            progress(`Could not open ${file.name}: ${err.message}`);
+          }
+        }
+
+        $('file').addEventListener('change', (e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.target.value = ''; });
+        $('use-sample').addEventListener('click', () => { doc = SAMPLE; curPage = 0; progress(''); describeDoc(); runDoc(); });
+        const drop = $('drop');
+        ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+        ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+        drop.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) openFile(f); });
+
+        /* ---------- How it works ---------- */
+        const hq = $('hq');
+        function runHow() {
+          const q = hq.value.trim();
+          const cleaned = normalizeKhmer(q);
+          const ph = toPhonetic(q);
+          const best = q ? listIndex.search(q, { threshold: 0.6, limit: 1 })[0] : null;
+          const khmer = /[ក-៿]/.test(q) ? cleaned.replace(/\s+/g, '') : best?.item.km ?? '';
+          const syls = khmer ? parseKhmerSyllables(normalizeKhmer(khmer)) : [];
+          $('how-out').innerHTML = `
+            <dl class="steps">
+              <dt>1. Cleaned</dt><dd>${esc(cleaned || '—')}</dd>
+              <dt>2. Sounds like</dt><dd><i>${esc(ph || '—')}</i></dd>
+              <dt>3. Consonants</dt><dd style="letter-spacing:.1em">${esc(toSkeleton(ph) || '—')}</dd>
+              ${best ? `<dt>4. Closest word</dt><dd>${esc(best.item.km)} <span style="color:var(--muted);font-size:16px">${esc(best.item.en)}, ${Math.round((1 - best.score) * 100)}%</span></dd>` : ''}
+            </dl>
+            ${syls.length ? `<div class="syls">${syls.map((s) => `
+              <div class="syl ${s.register === 2 ? 'o' : ''}"><div class="k">${esc(s.raw)}</div><div class="p">${esc(s.phonetic)}</div>
+              <div class="parts"><span><b>${esc(s.onset || '·')}</b>start</span><span><b>${esc(s.vowel || '·')}</b>vowel</span><span><b>${esc(s.coda || '·')}</b>end</span></div></div>`).join('')}</div>
+            <p class="note">Each syllable is read from its start consonant, vowel and final sound. The top edge shows the consonant's series: blue for A-series, red for O-series. The same vowel sign sounds different in each, so ា is "a" after ក but "ea" after គ.</p>` : ''}`;
+        }
+        hq.addEventListener('input', runHow);
+        chips($('how-presets'), [['បាត់ដំបង', ''], ['នំបញ្ចុក', ''], ['ស្រ្តី', 'misordered'], ['soursdey', 'Khmerglish'], ['ឆ្នាំង', '']], (q) => { hq.value = q; runHow(); });
+
+        function runTools() {
+          const raw = $('tt').value;
+          const norm = normalizeKhmer(raw);
+          const num = toArabicDigits(norm).match(/-?\d+(\.\d+)?/);
+          let words = '—', riel = '—';
+          if (num) { try { words = numberToWords(num[0]); riel = formatRiel(Number(num[0]), { khmerDigits: true }); } catch { words = 'Too large'; } }
+          $('tt-out').innerHTML = `
+            <dt>Cleaned</dt><dd>${esc(norm || '—')}${norm !== raw ? ' <small style="color:var(--blue)">fixed</small>' : ''}</dd>
+            <dt>Clusters</dt><dd>${esc(splitClusters(norm, { includeWhitespace: false }).join(' | ') || '—')}</dd>
+            <dt>Sounds like</dt><dd><i>${esc(toPhonetic(norm) || '—')}</i></dd>
+            <dt>In words</dt><dd>${esc(words)}</dd>
+            <dt>As riel</dt><dd>${esc(riel)}</dd>`;
+        }
+        $('tt').addEventListener('input', runTools);
+
         $('bench').addEventListener('click', () => {
           const seeds = WORDS.map((w) => w[0]);
           const bulk = Array.from({ length: 10_000 }, (_, i) => ({ km: `${seeds[i % seeds.length]} ${i}` }));
           const t0 = performance.now();
           const big = createKhmerSearch(bulk, { keys: ['km'], limit: 20 });
-          const buildMs = performance.now() - t0;
+          const build = performance.now() - t0;
           big.search('phnom penh');
-          const rows = ['sursdey', 'pnom pen', 'bay chrouk', 'កំពងចាម', 'សស្ស'].map((query) => {
-            const s = performance.now();
-            const r = big.search(query);
-            return [query, performance.now() - s, r[0]?.item.km.split(' ')[0] ?? '—'];
-          });
-          const avg = rows.reduce((a, r) => a + r[1], 0) / rows.length;
-          $('bench-out').innerHTML =
-            `<dt>Build index</dt><dd>${buildMs.toFixed(0)} ms</dd><dt>Average search</dt><dd>${avg.toFixed(1)} ms</dd>` +
-            rows.map(([qq, ms, top]) => `<dt>${esc(qq)}</dt><dd><span class="km">${esc(top)}</span> in ${ms.toFixed(1)} ms</dd>`).join('');
+          const rows = ['sursdey', 'pnom pen', 'bay chrouk', 'កំពងចាម', 'សស្ស'].map((q) => { const s = performance.now(); big.search(q); return [q, performance.now() - s]; });
+          $('bench-out').innerHTML = `<dt>Build index</dt><dd>${build.toFixed(0)} ms</dd>` + rows.map(([q, ms]) => `<dt>${esc(q)}</dt><dd>${ms.toFixed(1)} ms</dd>`).join('');
         });
 
-        // Text tools
-        function tools() {
-          const raw = $('tt').value;
-          const norm = normalizeKhmer(raw);
-          const num = toArabicDigits(norm).match(/-?\d+(\.\d+)?/);
-          let words = '—', riel = '—';
-          if (num) {
-            try { words = numberToWords(num[0]); riel = formatRiel(Number(num[0]), { khmerDigits: true }); } catch { words = 'Too large'; }
-          }
-          const fixed = norm !== raw;
-          $('tt-out').innerHTML = `
-            <dt>Cleaned</dt><dd class="km">${esc(norm || '—')}${fixed ? ' <small style="color:var(--red)">fixed</small>' : ''}</dd>
-            <dt>Clusters</dt><dd class="km">${esc(splitClusters(norm, { includeWhitespace: false }).join(' | ') || '—')}</dd>
-            <dt>Sounds like</dt><dd><em>${esc(toPhonetic(norm) || '—')}</em></dd>
-            <dt>Khmer text</dt><dd>${Math.round(khmerRatio(norm) * 100)}%${isKhmer(norm) ? '' : ', mostly not Khmer'}</dd>
-            <dt>Number in words</dt><dd class="km">${esc(words)}</dd>
-            <dt>As riel</dt><dd class="km">${esc(riel)}</dd>`;
-        }
-        $('tt').addEventListener('input', tools);
-
-        drawCats();
-        run();
-        tools();
+        /* ---------- Start ---------- */
+        lq.value = new URL(location.href).searchParams.get('q') ?? '';
+        showTab();
+        runList();
+        describeDoc();
+        runDoc();
+        runHow();
+        runTools();
       }
     </script>
   </body>
