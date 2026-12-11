@@ -68,7 +68,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsup",
@@ -76,11 +77,20 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.test.json",
-    "bench": "vitest bench --run"
+    "bench": "vitest bench --run",
+    "build:site": "npm run build && node scripts/build-site.mjs"
   },
   "devDependencies": {
     "tsup": "^8.5.0",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
+  },
+  "homepage": "https://moriartyputh.github.io/khmer-fuzzy/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MoriartyPuth/khmer-fuzzy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MoriartyPuth/khmer-fuzzy/issues"
   }
 }

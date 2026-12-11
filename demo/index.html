@@ -84,6 +84,12 @@
       .row:last-child { border-bottom: 0; }
       .row .km { font-size: 18px; }
       .row .en { color: var(--muted); font-size: 15px; margin-left: 10px; }
+      .row .cat { color: var(--muted); font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin-left: 6px; white-space: nowrap; vertical-align: 2px; }
+      .pick { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--bg); font-size: 14px; }
+      .gh { margin-left: auto; color: var(--muted); display: inline-flex; padding: 6px; border-radius: 6px; }
+      .gh:hover { color: var(--ink); background: var(--soft); }
+      footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; padding: 18px 0 28px; }
+      footer a { color: inherit; }
       .row .ph { color: var(--muted); font-style: italic; font-size: 14px; white-space: nowrap; }
       .row .sc { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); width: 3.2em; text-align: right; }
       .row .del { border: 0; background: none; color: var(--muted); opacity: 0; font-size: 15px; width: 28px; height: 28px; border-radius: 6px; }
@@ -149,7 +155,8 @@
       }
       @media (max-width: 600px) {
         .bar { flex-wrap: wrap; height: auto; gap: 4px; padding-block: 10px 6px; }
-        nav { width: 100%; }
+        nav { width: 100%; order: 2; }
+        .gh { order: 1; }
         .page { top: 0; }
         .row { grid-template-columns: minmax(0, 1fr) auto auto; }
         .row .ph { grid-column: 1; grid-row: 2; }
@@ -169,6 +176,7 @@
           <a href="#document" data-tab="document">Document search</a>
           <a href="#how" data-tab="how">How it works</a>
         </nav>
+        <a class="gh" href="https://github.com/MoriartyPuth/khmer-fuzzy" aria-label="Source code on GitHub" title="Source code on GitHub"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
       </div>
     </header>
 
@@ -187,8 +195,12 @@
             <span class="lbl">Try</span>
             <span id="list-presets" style="display: contents"></span>
             <span class="spacer"></span>
+            <select class="pick" id="lcat" aria-label="Category">
+              <option value="all">All words</option><option value="province">Provinces</option><option value="place">Places</option>
+              <option value="food">Food</option><option value="phrase">Phrases</option><option value="word">Everyday words</option><option value="mine">Added by you</option>
+            </select>
             <button class="chip" id="add-toggle" type="button" aria-expanded="false">+ Add word</button>
-            <label class="tol" for="ltol">Tolerance <input id="ltol" type="range" min="0.15" max="0.7" step="0.05" value="0.45" /><output id="ltol-out">0.45</output></label>
+            <label class="tol" for="ltol">Tolerance <input id="ltol" type="range" min="0.15" max="0.7" step="0.05" value="0.35" /><output id="ltol-out">0.35</output></label>
           </div>
           <form class="addform" id="addform" hidden>
             <input class="field" id="add-km" placeholder="Khmer, e.g. កាហ្វេទឹកដោះគោ" required aria-label="Khmer word" />
@@ -209,7 +221,7 @@
         <h1>Search inside a document</h1>
         <p class="sub">Open a PDF, Word or text file. It's read in this browser tab and never uploaded.</p>
         <div class="drop" id="drop">
-          <p><b>Drop a .pdf, .docx or .txt file here</b>, or choose one. A sample document is open now.</p>
+          <p><b>Drop a .pdf, .docx or .txt file here</b>, or choose one. A sample document is open now. No Khmer file to hand? Download our sample <a href="../tests/fixtures/sample-khmer.docx" download>Word file</a> or <a href="../tests/fixtures/sample-khmer.pdf" download>PDF</a>.</p>
           <label class="btn" for="file" style="cursor: pointer">Choose file</label>
           <input id="file" type="file" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm" hidden />
           <button class="btn ghost" id="use-sample" type="button">Sample document</button>
@@ -268,12 +280,16 @@
         </div>
       </section>
     </main>
+    <footer>
+      <div class="wrap">khmer-fuzzy is an open-source, zero-dependency TypeScript library for searching Khmer by sound. Everything on this page runs in your browser. <a href="https://github.com/MoriartyPuth/khmer-fuzzy">Source and docs on GitHub</a>, MIT licence.</div>
+    </footer>
 
     <script type="module">
       import {
         checkExtractedKhmer, createKhmerSearch, findMatches, formatRiel, highlight, khmerRatio, normalizeKhmer,
         numberToWords, parseKhmerSyllables, searchDocument, splitClusters, toArabicDigits, toPhonetic, toSkeleton,
       } from '../dist/index.js';
+      import { WORDS } from './words.js';
 
       {
         const $ = (id) => document.getElementById(id);
@@ -294,27 +310,26 @@
         window.addEventListener('hashchange', showTab);
 
         /* ---------- List search ---------- */
-        const WORDS = [
-          ['សួស្តី', 'Hello'], ['អរគុណ', 'Thank you'], ['អរគុណច្រើន', 'Thank you very much'], ['ជម្រាបសួរ', 'Formal hello'],
-          ['ជម្រាបលា', 'Formal goodbye'], ['សូមស្វាគមន៍', 'Welcome'], ['ភ្នំពេញ', 'Phnom Penh, the capital'], ['សៀមរាប', 'Siem Reap'],
-          ['ព្រៃវែង', 'Prey Veng'], ['កំពង់ចាម', 'Kampong Cham'], ['កំពង់ឆ្នាំង', 'Kampong Chhnang'], ['កំពត', 'Kampot'],
-          ['បាត់ដំបង', 'Battambang'], ['ព្រះសីហនុ', 'Sihanoukville'], ['តាកែវ', 'Takeo'], ['កែប', 'Kep'], ['កោះកុង', 'Koh Kong'],
-          ['កណ្តាល', 'Kandal'], ['ផ្សារថ្មី', 'Central Market'], ['វត្តភ្នំ', 'Wat Phnom'], ['ព្រះបរមរាជវាំង', 'Royal Palace'],
-          ['អង្គរវត្ត', 'Angkor Wat'], ['សាលារៀន', 'School'], ['មន្ទីរពេទ្យ', 'Hospital'], ['បាយសាច់ជ្រូក', 'Pork and rice'],
-          ['នំបញ្ចុក', 'Khmer rice noodles'], ['សម្លម្ជូរ', 'Sour soup'], ['អាម៉ុកត្រី', 'Fish amok'], ['គុយទាវ', 'Kuy teav noodle soup'],
-          ['ឡុកឡាក់', 'Beef lok lak'], ['ចម្រៀងខ្មែរ', 'Khmer song'], ['ខ្ញុំស្រឡាញ់កម្ពុជា', 'I love Cambodia'], ['តម្លៃប៉ុន្មាន', 'How much is it?'],
+        const CATS = { province: 'Province', place: 'Place', food: 'Food', phrase: 'Phrase', word: 'Word', mine: 'Added by you' };
+        const SAVE_KEY = 'khmer-fuzzy-demo:added';
+        const loadAdded = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '[]').filter((r) => r && typeof r.km === 'string'); } catch { return []; } };
+        const saveAdded = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(records.filter((r) => r.category === 'mine'))); } catch { /* private mode */ } };
+
+        let records = [
+          ...loadAdded().map((r) => ({ km: String(r.km), en: String(r.en ?? ''), category: 'mine' })),
+          ...WORDS.map(([km, en, category]) => ({ km, en, category })),
         ];
-        let records = WORDS.map(([km, en]) => ({ km, en }));
         const KEYS = [{ name: 'km', weight: 2 }, 'en'];
-        let listIndex = createKhmerSearch(records, { keys: KEYS, limit: 50 });
-        let listTol = 0.45;
+        const listIndex = createKhmerSearch(records, { keys: KEYS, limit: 60 });
+        let listTol = 0.35;
+        let listCat = 'all';
         const lq = $('lq');
 
-        function rowHtml(r, i) {
+        function rowHtml(r) {
           const { item, ranges = [], matchedField, score } = r;
           const km = matchedField === 'km' ? highlight(item.km, ranges) : esc(item.km);
           const en = matchedField === 'en' ? highlight(item.en, ranges) : esc(item.en);
-          return `<li class="row"><div><span class="km">${km}</span><span class="en">${en}</span></div>
+          return `<li class="row"><div><span class="km">${km}</span><span class="en">${en}</span> <span class="cat">${esc(CATS[item.category] ?? '')}</span></div>
             <span class="ph">/${esc(toPhonetic(item.km))}/</span>
             ${score === undefined ? '<span></span>' : `<span class="sc">${Math.round((1 - score) * 100)}%</span>`}
             <button class="del" type="button" data-km="${esc(item.km)}" aria-label="Remove ${esc(item.km)}">✕</button></li>`;
@@ -325,17 +340,19 @@
           const url = new URL(location.href);
           q ? url.searchParams.set('q', q) : url.searchParams.delete('q');
           history.replaceState(null, '', url);
+          const inCat = (item) => listCat === 'all' || item.category === listCat;
+          const pool = records.filter(inCat);
           if (!q) {
-            $('list-count').innerHTML = `<b>${records.length}</b> words`;
-            $('list-time').textContent = 'Live fuzzy matching with highlights';
-            $('list-rows').innerHTML = records.map((item, i) => rowHtml({ item }, i)).join('');
+            $('list-count').innerHTML = `<b>${pool.length}</b> words`;
+            $('list-time').textContent = 'Type to search by sound';
+            $('list-rows').innerHTML = pool.map((item) => rowHtml({ item })).join('');
           } else {
             const t0 = performance.now();
-            const res = listIndex.search(q, { threshold: listTol });
+            const res = listIndex.search(q, { threshold: listTol }).filter((r) => inCat(r.item));
             const ms = performance.now() - t0;
-            $('list-count').innerHTML = `<b>${res.length}</b> of ${records.length} match`;
+            $('list-count').innerHTML = `<b>${res.length}</b> of ${pool.length} match`;
             $('list-time').textContent = `${ms.toFixed(2)} ms`;
-            $('list-rows').innerHTML = res.length ? res.map(rowHtml).join('') : `<li class="empty">Nothing close enough. Raise the tolerance to allow looser matches.</li>`;
+            $('list-rows').innerHTML = res.length ? res.map(rowHtml).join('') : `<li class="empty">Nothing close enough. Raise the tolerance to allow looser matches${listCat !== 'all' ? ', or show all categories' : ''}.</li>`;
           }
           $('list-code').textContent =
 `import { createKhmerSearch, highlight } from 'khmer-fuzzy';
@@ -348,10 +365,11 @@ top.ranges         // where it matched, e.g. [{ start: 0, end: 7 }]
 highlight(top.item[top.matchedField], top.ranges)   // '<mark>ភ្នំពេញ</mark>'`;
         }
 
-        chips($('list-presets'), [['pnom pen', 'Khmerglish'], ['sursdey', 'typo'], ['កំពងចាម', 'misspelt'], ['bay chrouk', 'two words'], ['phnom', 'part'], ['cambodia', 'English']], (q) => { lq.value = q; runList(); });
+        chips($('list-presets'), [['pnom pen', 'Khmerglish'], ['sursdey', 'typo'], ['កំពងចាម', 'misspelt'], ['bay chrouk', 'two words'], ['phnom', 'part'], ['kampong', 'many'], ['coffee', 'English']], (q) => { lq.value = q; runList(); });
         lq.addEventListener('input', runList);
         $('lq-clear').addEventListener('click', () => { lq.value = ''; lq.focus(); runList(); });
         $('ltol').addEventListener('input', (e) => { listTol = Number(e.target.value); $('ltol-out').textContent = listTol.toFixed(2); runList(); });
+        $('lcat').addEventListener('change', (e) => { listCat = e.target.value; runList(); });
         $('add-toggle').addEventListener('click', (e) => {
           const f = $('addform'); f.hidden = !f.hidden; e.currentTarget.setAttribute('aria-expanded', String(!f.hidden));
           if (!f.hidden) $('add-km').focus();
@@ -360,10 +378,12 @@ highlight(top.item[top.matchedField], top.ranges)   // '<mark>ភ្នំពេ
           e.preventDefault();
           const km = $('add-km').value.trim();
           if (!km) return;
-          const rec = { km, en: $('add-en').value.trim() || 'Added by you' };
+          const rec = { km, en: $('add-en').value.trim() || 'Added by you', category: 'mine' };
           records.unshift(rec);
           listIndex.add(rec);
+          saveAdded();
           $('add-km').value = ''; $('add-en').value = '';
+          listCat = 'all'; $('lcat').value = 'all';
           lq.value = toPhonetic(km) || km;
           runList();
         });
@@ -373,6 +393,7 @@ highlight(top.item[top.matchedField], top.ranges)   // '<mark>ភ្នំពេ
           const km = b.dataset.km;
           records = records.filter((r) => r.km !== km);
           listIndex.remove((item) => item.km === km);
+          saveAdded();
           runList();
         });
 

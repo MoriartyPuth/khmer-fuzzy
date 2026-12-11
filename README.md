@@ -2,6 +2,8 @@
 
 Zero-runtime-dependency TypeScript library for **generalized Khmer language processing** and **Khmer Phonetic Fuzzy Search** across Node.js, browsers, Bun, and Deno.
 
+**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Search 174 Khmer words by sound, or open a PDF or Word file and find every place a word appears.
+
 ## Features
 
 - **Phonological Khmer Fuzzy Search (`createKhmerSearch`)** — Models Khmer's 2-series register phonology (Series A vs Series O consonants, sonorant inheritance in consonant clusters, register shifters `៉` `\u17C9` and `៊` `\u17CA`, final consonant shifts `-ប/-ព/-ភ -> p`, `-ដ/-ត/-ទ -> t`, `-ស -> h`, silent `៍` `\u17CD`, and `ំ`/`ាំ`/`ះ` syllables) alongside Khmerglish Latin normalization without hardcoded word lists.
@@ -300,9 +302,12 @@ npm test
 npm run build
 ```
 
-To inspect the interactive demo locally after building:
+To run the demo locally, build the library and serve the project folder:
 
 ```bash
-npx serve .
+npm run build
+python3 -m http.server 3000
 # Open http://localhost:3000/demo/index.html
 ```
+
+`npm run build:site` builds the public demo into `site/`. Every push to `main` runs the tests and deploys it to GitHub Pages through `.github/workflows/pages.yml`.
