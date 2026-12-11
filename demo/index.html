@@ -1,937 +1,419 @@
 <!doctype html>
-<html lang="en">
+<html lang="km">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>khmer-fuzzy — Khmer Phonetic Fuzzy Search & NLP Demo</title>
+    <title>Khmer-fuzzy demo</title>
+    <meta
+      name="claude:search"
+      content="Interactive demo of the khmer-fuzzy library. Type Khmer or Khmerglish to search a small Khmer word list by sound, see the matches as dictionary entries and the best match broken into syllables with their consonant series. Also adds custom words, times a 10,000-record search and runs the text tools."
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,400;0,500;0,700;1,400&family=Moul&display=swap"
       rel="stylesheet"
     />
     <style>
+      /* VOICE everyday: a working tool for developers and Khmer speakers
+         IDEA a Khmer–English dictionary page: you look a word up, entries come back with headword, pronunciation and gloss
+         PICTURE the best match drawn large, split into syllables, each marked with its consonant series and onset/vowel/final
+         COLOUR white page, ink, Cambodian flag blue as the dominant band, flag red as the accent (O-series, matches)
+         TYPE Moul for Khmer headwords and the title, Kantumruy Pro for everything else
+         LAYOUT laptop: blue band with title + search across the top; entries left, syllable picture right (sticky); tools in three columns below. phone: band, picture, entries, tools stacked */
       :root {
-        --bg: #0b0f17;
-        --bg-elev: #121826;
-        --bg-card: #161e2e;
-        --bg-input: #0e1420;
-        --border: #253047;
-        --border-focus: #f59e0b;
-        --text: #eef2f8;
-        --text-muted: #93a1b8;
-        --gold: #f59e0b;
-        --gold-soft: rgba(245, 158, 11, 0.14);
-        --emerald: #10b981;
-        --emerald-soft: rgba(16, 185, 129, 0.14);
-        --sky: #38bdf8;
-        --sky-soft: rgba(56, 189, 248, 0.14);
-        --rose: #fb7185;
-        --radius: 12px;
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #0c0f1d);
+        --ink: light-dark(#14161f, #e8eaf3);
+        --muted: light-dark(#5b6072, #a3a9bf);
+        --rule: light-dark(#dde0ea, #262c47);
+        --tint: light-dark(#f2f4fa, #141933);
+        --blue: light-dark(#032ea1, #1b3fae);
+        --blue-ink: light-dark(#032ea1, #8fa8ff);
+        --red: light-dark(#d4001f, #ff5a6e);
+        --on-blue: #ffffff;
       }
+      :root[data-theme='light'] { color-scheme: light; }
+      :root[data-theme='dark'] { color-scheme: dark; }
+      * { box-sizing: border-box; min-width: 0; }
+      html, body { margin: 0; }
+      body { background: var(--bg); color: var(--ink); font: 16px/1.55 'Kantumruy Pro', 'Noto Sans Khmer', system-ui, sans-serif; overflow-x: clip; }
+      .moul { font-family: 'Moul', 'Kantumruy Pro', serif; font-weight: 400; }
+      .wrap { max-width: 1240px; margin: 0 auto; }
+      .band { padding-block: clamp(24px, 4vw, 48px); padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
+      button, input, select { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 
-      * {
-        box-sizing: border-box;
+      /* Header band */
+      header.band { background: var(--blue); color: var(--on-blue); padding-bottom: 28px; }
+      .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; }
+      h1 { margin: 0; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.25; letter-spacing: 0; }
+      .lede { margin: 6px 0 0; max-width: 60ch; opacity: 0.9; }
+      .lede b { font-weight: 500; }
+      .today { opacity: 0.85; white-space: nowrap; }
+      .search { margin-top: 22px; display: flex; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+      .search input { flex: 1; border: 0; padding: 14px 18px; font-size: clamp(20px, 2.6vw, 28px); background: transparent; color: #14161f; }
+      .search input:focus-visible { outline: none; }
+      .search:focus-within { box-shadow: 0 0 0 3px var(--red); }
+      .search .clear { border: 0; background: transparent; color: #5b6072; padding: 0 18px; font-size: 15px; }
+      .tryline { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+      .tryline span { opacity: 0.8; margin-right: 4px; }
+      .tryline button { border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 15px; }
+      .tryline button:hover { background: rgba(255, 255, 255, 0.24); }
+      .filters { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; align-items: center; }
+      .cats { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 6px; overflow: hidden; }
+      .cats button { border: 0; background: transparent; color: #fff; padding: 7px 14px; font-size: 15px; border-right: 1px solid rgba(255, 255, 255, 0.3); }
+      .cats button:last-child { border-right: 0; }
+      .cats button[aria-pressed='true'] { background: #fff; color: var(--blue); font-weight: 500; }
+      .strict { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+      .strict output { font-variant-numeric: tabular-nums; width: 3.2em; }
+      input[type='range'] { accent-color: #fff; width: 170px; }
+
+      /* Results + picture */
+      main.band { padding-top: 28px; }
+      .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+      .status { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 4px; }
+      .status b { color: var(--ink); font-weight: 500; }
+      .entry { display: grid; grid-template-columns: minmax(7.5em, auto) minmax(0, 1fr) auto; gap: 4px 20px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+      .entry .hw { font-size: 24px; line-height: 1.7; grid-row: span 2; }
+      .entry .rom { font-style: italic; color: var(--blue-ink); font-size: 18px; overflow-wrap: anywhere; }
+      .entry .gloss { grid-column: 2; }
+      .entry .cat { color: var(--muted); font-size: 14px; }
+      .entry .fit { grid-column: 3; grid-row: 1 / span 2; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .entry .fit strong { display: block; font-size: 20px; font-weight: 500; }
+      .entry .fit small { color: var(--muted); font-size: 13px; }
+      .entry.top .hw { color: var(--red); }
+      .empty { padding: 28px 0; color: var(--muted); }
+      .empty strong { color: var(--ink); font-weight: 500; }
+
+      .picture { position: sticky; top: 16px; background: var(--tint); border-top: 6px solid var(--red); padding: 22px 22px 18px; }
+      .picture h2 { margin: 0 0 14px; font-size: 20px; font-weight: 500; }
+      .heard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0 0 18px; }
+      .heard dt { color: var(--muted); font-size: 14px; padding-top: 4px; }
+      .heard dd { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+      .heard dd.ph { color: var(--blue-ink); font-style: italic; }
+      .heard dd.sk { letter-spacing: 0.12em; }
+      .match-label { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+      .match-label b { color: var(--ink); font-weight: 500; }
+      .syls { display: flex; flex-wrap: wrap; gap: 8px; }
+      .syl { background: var(--bg); border: 1px solid var(--rule); border-top: 4px solid var(--blue); padding: 10px 12px 8px; min-width: 92px; flex: 1 1 92px; }
+      .syl.o { border-top-color: var(--red); }
+      .syl .k { font-size: 34px; line-height: 1.6; text-align: center; }
+      .syl .p { text-align: center; font-size: 19px; font-style: italic; color: var(--blue-ink); }
+      .syl.o .p { color: var(--red); }
+      .syl .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 4px; }
+      .syl .parts b { display: block; color: var(--ink); font-weight: 500; font-size: 15px; }
+      .syl .ser { font-size: 13px; text-align: center; color: var(--muted); margin-top: 4px; }
+      .legend { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+      .legend i { display: inline-block; width: 12px; height: 4px; vertical-align: middle; margin: 0 4px 0 0; }
+
+      /* Tools */
+      .tools { background: var(--tint); border-top: 1px solid var(--rule); }
+      .tools .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+      .tools h2 { margin: 0 0 4px; font-size: 20px; font-weight: 500; }
+      .tools p.note { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+      label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+      .field { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); }
+      .btn { margin-top: 14px; border: 0; background: var(--blue); color: #fff; padding: 11px 18px; border-radius: 4px; font-weight: 500; min-height: 44px; }
+      .btn:hover { filter: brightness(1.15); }
+      .btn.ghost { background: transparent; color: var(--blue-ink); border: 1px solid currentColor; }
+      .preview { margin-top: 10px; font-size: 15px; color: var(--muted); }
+      .preview em { color: var(--blue-ink); }
+      .rows { margin: 14px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; font-size: 15px; }
+      .rows dt, .rows dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+      .rows dt { color: var(--muted); white-space: nowrap; }
+      .rows dd { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+      .rows dd.km { font-size: 17px; }
+      footer.band { padding-block: 20px; color: var(--muted); font-size: 14px; }
+      footer code { font-size: 14px; }
+
+      @media (max-width: 900px) {
+        .grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+        .picture { position: static; }
+        .tools .grid3 { grid-template-columns: minmax(0, 1fr); gap: 32px; }
       }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background:
-          radial-gradient(900px 500px at 15% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
-          radial-gradient(800px 500px at 85% 0%, rgba(56, 189, 248, 0.1), transparent 60%),
-          var(--bg);
-        color: var(--text);
-        font-family: 'Inter', 'Noto Sans Khmer', -apple-system, BlinkMacSystemFont, sans-serif;
-        line-height: 1.5;
-      }
-
-      .khmer {
-        font-family: 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
-      }
-
-      .mono {
-        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-
-      .container {
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 28px 20px 64px;
-      }
-
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 24px;
-        padding-bottom: 18px;
-        border-bottom: 1px solid var(--border);
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-
-      .logo {
-        width: 44px;
-        height: 44px;
-        border-radius: 11px;
-        background: linear-gradient(135deg, #f59e0b, #d97706);
-        color: #111827;
-        font-weight: 700;
-        font-size: 22px;
-        display: grid;
-        place-items: center;
-        box-shadow: 0 8px 24px rgba(245, 158, 11, 0.25);
-      }
-
-      h1 {
-        margin: 0;
-        font-size: 1.45rem;
-        letter-spacing: -0.02em;
-      }
-
-      .subtitle {
-        margin: 2px 0 0;
-        color: var(--text-muted);
-        font-size: 0.9rem;
-      }
-
-      .badges {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .badge {
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 5px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--bg-elev);
-        color: var(--text-muted);
-      }
-
-      .badge.accent {
-        border-color: rgba(16, 185, 129, 0.35);
-        background: var(--emerald-soft);
-        color: #6ee7b7;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: 1.6fr 1fr;
-        gap: 20px;
-        align-items: start;
-      }
-
-      @media (max-width: 960px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .panel {
-        background: var(--bg-elev);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 18px;
-      }
-
-      .panel-title {
-        font-size: 0.95rem;
-        font-weight: 600;
-        margin: 0 0 12px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .search-box {
-        position: relative;
-        margin-bottom: 12px;
-      }
-
-      .search-input {
-        width: 100%;
-        padding: 13px 16px;
-        font-size: 1.05rem;
-        color: var(--text);
-        background: var(--bg-input);
-        border: 1.5px solid var(--border);
-        border-radius: 10px;
-        outline: none;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        font-family: inherit;
-      }
-
-      .search-input:focus {
-        border-color: var(--border-focus);
-        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
-      }
-
-      .presets {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 14px;
-      }
-
-      .preset-btn {
-        background: var(--bg-card);
-        color: var(--text-muted);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 4px 9px;
-        font-size: 0.78rem;
-        cursor: pointer;
-        transition: all 0.12s ease;
-        font-family: inherit;
-      }
-
-      .preset-btn:hover {
-        color: var(--text);
-        border-color: var(--gold);
-        background: var(--gold-soft);
-      }
-
-      .controls-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 14px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--border);
-      }
-
-      .category-pills {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .cat-pill {
-        border: 1px solid var(--border);
-        background: transparent;
-        color: var(--text-muted);
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 0.76rem;
-        cursor: pointer;
-      }
-
-      .cat-pill.active {
-        background: var(--gold-soft);
-        border-color: var(--gold);
-        color: #fcd34d;
-        font-weight: 600;
-      }
-
-      .threshold-wrap {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.8rem;
-        color: var(--text-muted);
-      }
-
-      .inspector-strip {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-
-      @media (max-width: 640px) {
-        .inspector-strip {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      .metric-box {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 9px;
-        padding: 8px 10px;
-      }
-
-      .metric-label {
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-muted);
-      }
-
-      .metric-value {
-        margin-top: 2px;
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: var(--text);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .metric-value.gold {
-        color: #fcd34d;
-      }
-
-      .metric-value.sky {
-        color: #7dd3fc;
-      }
-
-      .metric-value.emerald {
-        color: #6ee7b7;
-      }
-
-      .results-list {
-        display: flex;
-        flex-direction: column;
-        gap: 9px;
-      }
-
-      .result-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 12px 14px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        transition: border-color 0.12s ease;
-      }
-
-      .result-card:first-child {
-        border-color: rgba(245, 158, 11, 0.45);
-      }
-
-      .result-top {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-      }
-
-      .result-khmer {
-        font-size: 1.15rem;
-        font-weight: 600;
-      }
-
-      .result-en {
-        color: var(--text-muted);
-        font-size: 0.88rem;
-        margin-left: 8px;
-      }
-
-      .result-score {
-        font-size: 0.78rem;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: var(--emerald-soft);
-        color: #6ee7b7;
-        white-space: nowrap;
-      }
-
-      .result-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        font-size: 0.76rem;
-        color: var(--text-muted);
-      }
-
-      .chip {
-        background: var(--bg-input);
-        border: 1px solid var(--border);
-        border-radius: 5px;
-        padding: 1px 7px;
-      }
-
-      .score-bar-track {
-        height: 4px;
-        border-radius: 999px;
-        background: var(--bg-input);
-        overflow: hidden;
-      }
-
-      .score-bar-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #10b981, #f59e0b);
-        border-radius: 999px;
-      }
-
-      .stack {
-        display: flex;
-        flex-direction: column;
-        gap: 18px;
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        margin-bottom: 10px;
-      }
-
-      label {
-        font-size: 0.78rem;
-        color: var(--text-muted);
-        font-weight: 500;
-      }
-
-      input[type='text'],
-      select {
-        width: 100%;
-        padding: 9px 11px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--bg-input);
-        color: var(--text);
-        font-size: 0.88rem;
-        font-family: inherit;
-      }
-
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 10px 14px;
-        border-radius: 8px;
-        border: 1px solid transparent;
-        font-size: 0.86rem;
-        font-weight: 600;
-        cursor: pointer;
-        font-family: inherit;
-        transition: transform 0.08s ease, opacity 0.15s ease;
-      }
-
-      .btn:active {
-        transform: scale(0.99);
-      }
-
-      .btn-primary {
-        background: linear-gradient(135deg, #f59e0b, #d97706);
-        color: #111827;
-        width: 100%;
-      }
-
-      .btn-secondary {
-        background: var(--sky-soft);
-        border-color: rgba(56, 189, 248, 0.35);
-        color: #7dd3fc;
-        width: 100%;
-      }
-
-      .bench-output {
-        margin-top: 12px;
-        background: var(--bg-input);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 10px 12px;
-        font-size: 0.78rem;
-      }
-
-      .bench-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 3px 0;
-        border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
-      }
-
-      .bench-row:last-child {
-        border-bottom: none;
-      }
-
-      .empty-state {
-        padding: 28px 12px;
-        text-align: center;
-        color: var(--text-muted);
-        font-size: 0.9rem;
-        border: 1px dashed var(--border);
-        border-radius: 10px;
+      @media (max-width: 600px) {
+        .entry { grid-template-columns: minmax(0, 1fr) auto; }
+        .entry .hw { grid-row: auto; grid-column: 1; }
+        .entry .rom, .entry .gloss { grid-column: 1 / -1; }
+        .entry .fit { grid-column: 2; grid-row: 1; }
+        input[type='range'] { width: 120px; }
+        .cats { border: 0; gap: 6px; overflow: visible; }
+        .cats button { border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; }
+        .cats button:last-child { border-right: 1px solid rgba(255, 255, 255, 0.45); }
+        .syl .k { font-size: 28px; }
       }
     </style>
   </head>
   <body>
-    <div class="container">
-      <header>
-        <div class="brand">
-          <div class="logo khmer">ខ្មែរ</div>
+    <header class="band">
+      <div class="wrap">
+        <div class="head">
           <div>
-            <h1>khmer-fuzzy — Phonetic Fuzzy Search &amp; NLP</h1>
-            <p class="subtitle">
-              Zero-dependency TypeScript library modeling 2-series Khmer register phonology, syllable clusters, and Khmerglish search.
-            </p>
+            <h1 class="moul">ស្វែងរកតាមសំឡេង</h1>
+            <p class="lede"><b>khmer-fuzzy</b> finds Khmer words by how they sound. Type Khmer script or Khmerglish, spelled however you like.</p>
           </div>
+          <div class="today" id="today"></div>
         </div>
-        <div class="badges">
-          <span class="badge accent">0 Runtime Deps</span>
-          <span class="badge">ESM + CJS + .d.ts</span>
-          <span class="badge" id="dataset-count-badge">32 records indexed</span>
+
+        <div class="search">
+          <input id="q" type="search" value="pnom pen" autocomplete="off" spellcheck="false" aria-label="Search Khmer or Khmerglish" placeholder="sursdey, pnom pen, កំពងចាម…" />
+          <button class="clear" id="clear" type="button">Clear</button>
         </div>
-      </header>
 
-      <div class="grid">
-        <!-- Left column: Search & Inspector -->
-        <section class="panel">
-          <div class="panel-title">
-            <span>Live Phonetic Fuzzy Search</span>
-            <span class="mono" id="today-khmer" style="font-size: 0.78rem; color: var(--text-muted)"></span>
-          </div>
+        <div class="tryline" id="presets"><span>Try</span></div>
 
-          <div class="search-box">
-            <input
-              id="search-input"
-              class="search-input khmer"
-              type="text"
-              placeholder="Try: sursdey, pnom pen, bay chrouk, កំពងចាម, សស្ស..."
-              value="sursdey"
-              autocomplete="off"
-            />
-          </div>
-
-          <div class="presets" id="presets"></div>
-
-          <div class="controls-row">
-            <div class="category-pills" id="category-pills"></div>
-            <div class="threshold-wrap">
-              <label for="threshold-range">Threshold:</label>
-              <input id="threshold-range" type="range" min="0.15" max="0.75" step="0.05" value="0.45" />
-              <span class="mono" id="threshold-value">0.45</span>
-            </div>
-          </div>
-
-          <div class="inspector-strip">
-            <div class="metric-box">
-              <div class="metric-label">toPhonetic()</div>
-              <div class="metric-value gold mono" id="insp-phonetic">—</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-label">toSkeleton()</div>
-              <div class="metric-value sky mono" id="insp-skeleton">—</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-label">Search Latency</div>
-              <div class="metric-value emerald mono" id="insp-latency">—</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-label">Matches</div>
-              <div class="metric-value mono" id="insp-count">—</div>
-            </div>
-          </div>
-
-          <div class="results-list" id="results-list"></div>
-        </section>
-
-        <!-- Right column: Add Record, Benchmark, Utilities -->
-        <div class="stack">
-          <section class="panel">
-            <div class="panel-title">Add Custom Khmer Record</div>
-            <form id="add-record-form">
-              <div class="field">
-                <label for="new-km">Khmer Text</label>
-                <input id="new-km" class="khmer" type="text" placeholder="e.g. កាហ្វេទឹកដោះគោ" required />
-              </div>
-              <div class="field">
-                <label for="new-en">English / Meaning</label>
-                <input id="new-en" type="text" placeholder="e.g. Iced milk coffee" />
-              </div>
-              <div class="field">
-                <label for="new-cat">Category</label>
-                <select id="new-cat">
-                  <option value="custom">Custom</option>
-                  <option value="city">City</option>
-                  <option value="food">Food</option>
-                  <option value="greeting">Greeting</option>
-                  <option value="phrase">Phrase</option>
-                  <option value="place">Place</option>
-                </select>
-              </div>
-              <div class="bench-output" id="new-preview" style="margin-top: 0; margin-bottom: 10px">
-                Phonetic preview: <span class="mono" id="new-phonetic-preview">—</span> · Skeleton:
-                <span class="mono" id="new-skeleton-preview">—</span>
-              </div>
-              <button class="btn btn-primary" type="submit">Add to Search Index</button>
-            </form>
-          </section>
-
-          <section class="panel">
-            <div class="panel-title">
-              <span>10,000-Record Benchmark</span>
-              <span class="badge" style="font-size: 0.7rem">Target &lt; 25ms</span>
-            </div>
-            <p style="margin: 0 0 12px; font-size: 0.82rem; color: var(--text-muted)">
-              Generates 10,000 Khmer records in-browser, indexes them, and benchmarks Khmer + Khmerglish search latency.
-            </p>
-            <button id="run-bench-btn" class="btn btn-secondary" type="button">
-              Run 10,000-Record Benchmark
-            </button>
-            <div class="bench-output" id="bench-output" style="display: none"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-title">NLP &amp; Formatting Inspector</div>
-            <div class="field">
-              <label for="util-input">Input (Khmer text or number)</label>
-              <input id="util-input" class="khmer" type="text" value="សួ​ស្តី ២០២៦" />
-            </div>
-            <div class="bench-output" id="util-output"></div>
-          </section>
+        <div class="filters">
+          <div class="cats" id="cats" role="group" aria-label="Category"></div>
+          <label class="strict" for="th" style="margin: 0; color: inherit; font-size: 15px">
+            Tolerance
+            <input id="th" type="range" min="0.15" max="0.75" step="0.05" value="0.45" />
+            <output id="th-out" for="th">0.45</output>
+          </label>
         </div>
       </div>
-    </div>
+    </header>
+
+    <main class="band">
+      <div class="wrap grid">
+        <section aria-live="polite">
+          <div class="status"><span id="status-left"></span><span id="status-right"></span></div>
+          <div id="results"></div>
+        </section>
+
+        <aside class="picture" id="picture" aria-label="How the query was heard"></aside>
+      </div>
+    </main>
+
+    <section class="band tools">
+      <div class="wrap grid3">
+        <div>
+          <h2>Add a word</h2>
+          <p class="note">It joins the search index right away.</p>
+          <form id="add">
+            <label for="add-km">Khmer</label>
+            <input class="field" id="add-km" type="text" placeholder="កាហ្វេទឹកដោះគោ" required />
+            <label for="add-en">Meaning</label>
+            <input class="field" id="add-en" type="text" placeholder="Iced milk coffee" />
+            <label for="add-cat">Category</label>
+            <select class="field" id="add-cat">
+              <option value="food">Food</option>
+              <option value="place">Place</option>
+              <option value="city">City</option>
+              <option value="greeting">Greeting</option>
+              <option value="phrase">Phrase</option>
+            </select>
+            <div class="preview" id="add-preview">Sounds like <em>—</em></div>
+            <button class="btn" type="submit">Add to index</button>
+          </form>
+        </div>
+
+        <div>
+          <h2>Speed check</h2>
+          <p class="note">Builds an index of 10,000 records in this browser tab and times five searches.</p>
+          <button class="btn ghost" id="bench" type="button">Time 10,000 records</button>
+          <dl class="rows" id="bench-out"></dl>
+        </div>
+
+        <div>
+          <h2>Text tools</h2>
+          <p class="note">Cleanup, clusters and numbers for any Khmer text.</p>
+          <label for="tt">Text or number</label>
+          <input class="field" id="tt" type="text" value="ស្រ្តី​ទិញ ១២៥០០ រៀល" />
+          <dl class="rows" id="tt-out"></dl>
+        </div>
+      </div>
+    </section>
+
+    <footer class="band">
+      <div class="wrap">Sample word list of 32 everyday Khmer words and places. Build with <code>npm run build</code>, then reload to see library changes.</div>
+    </footer>
 
     <script type="module">
       import {
-        createKhmerSearch,
-        formatKhmerDate,
-        formatRiel,
-        isKhmer,
-        khmerRatio,
-        normalizeKhmer,
-        numberToWords,
-        splitClusters,
-        toArabicDigits,
-        toPhonetic,
-        toSkeleton,
+        createKhmerSearch, formatKhmerDate, formatRiel, isKhmer, khmerRatio, normalizeKhmer,
+        numberToWords, parseKhmerSyllables, splitClusters, toArabicDigits, toPhonetic, toSkeleton,
       } from '../dist/index.js';
 
-      const INITIAL_RECORDS = [
-        { km: 'សួស្តី', en: 'Hello / Greeting', category: 'greeting' },
-        { km: 'អរគុណ', en: 'Thank you', category: 'greeting' },
-        { km: 'អរគុណច្រើន', en: 'Thank you very much', category: 'greeting' },
-        { km: 'ជម្រាបសួរ', en: 'Formal hello', category: 'greeting' },
-        { km: 'ជម្រាបលា', en: 'Formal goodbye', category: 'greeting' },
-        { km: 'សូមស្វាគមន៍', en: 'Welcome', category: 'greeting' },
-        { km: 'ភ្នំពេញ', en: 'Phnom Penh (Capital)', category: 'city' },
-        { km: 'សៀមរាប', en: 'Siem Reap (Angkor Wat)', category: 'city' },
-        { km: 'ព្រៃវែង', en: 'Prey Veng', category: 'city' },
-        { km: 'កំពង់ចាម', en: 'Kampong Cham', category: 'city' },
-        { km: 'កំពត', en: 'Kampot', category: 'city' },
-        { km: 'បាត់ដំបង', en: 'Battambang', category: 'city' },
-        { km: 'ព្រះសីហនុ', en: 'Sihanoukville', category: 'city' },
-        { km: 'តាកែវ', en: 'Takeo', category: 'city' },
-        { km: 'កែប', en: 'Kep', category: 'city' },
-        { km: 'កោះកុង', en: 'Koh Kong', category: 'city' },
-        { km: 'កណ្តាល', en: 'Kandal', category: 'city' },
-        { km: 'ផ្សារថ្មី', en: 'Central Market (Phsar Thmey)', category: 'place' },
-        { km: 'វត្តភ្នំ', en: 'Wat Phnom', category: 'place' },
-        { km: 'ព្រះបរមរាជវាំង', en: 'Royal Palace', category: 'place' },
-        { km: 'សាលា', en: 'School', category: 'place' },
-        { km: 'បាយសាច់ជ្រូក', en: 'Grilled pork & rice', category: 'food' },
-        { km: 'នំបញ្ចុក', en: 'Khmer rice noodles', category: 'food' },
-        { km: 'សម្លម្ជូរ', en: 'Khmer sour soup', category: 'food' },
-        { km: 'អាម៉ុកត្រី', en: 'Fish Amok', category: 'food' },
-        { km: 'គុយទាវ', en: 'Kuy Teav noodle soup', category: 'food' },
-        { km: 'ឡុកឡាក់', en: 'Beef Lok Lak', category: 'food' },
-        { km: 'ប្រហុក', en: 'Prahok fermented fish', category: 'food' },
-        { km: 'ចម្រៀងខ្មែរ', en: 'Khmer song', category: 'phrase' },
-        { km: 'សិស្សសាលា', en: 'School student', category: 'phrase' },
-        { km: 'ខ្ញុំស្រឡាញ់កម្ពុជា', en: 'I love Cambodia', category: 'phrase' },
-        { km: 'តម្លៃប៉ុន្មាន', en: 'How much is it?', category: 'phrase' },
-      ];
+      {
+        const WORDS = [
+          ['សួស្តី', 'Hello', 'greeting'], ['អរគុណ', 'Thank you', 'greeting'], ['អរគុណច្រើន', 'Thank you very much', 'greeting'],
+          ['ជម្រាបសួរ', 'Formal hello', 'greeting'], ['ជម្រាបលា', 'Formal goodbye', 'greeting'], ['សូមស្វាគមន៍', 'Welcome', 'greeting'],
+          ['ភ្នំពេញ', 'Phnom Penh, the capital', 'city'], ['សៀមរាប', 'Siem Reap', 'city'], ['ព្រៃវែង', 'Prey Veng', 'city'],
+          ['កំពង់ចាម', 'Kampong Cham', 'city'], ['កំពត', 'Kampot', 'city'], ['បាត់ដំបង', 'Battambang', 'city'],
+          ['ព្រះសីហនុ', 'Sihanoukville', 'city'], ['តាកែវ', 'Takeo', 'city'], ['កែប', 'Kep', 'city'],
+          ['កោះកុង', 'Koh Kong', 'city'], ['កណ្តាល', 'Kandal', 'city'], ['ផ្សារថ្មី', 'Central Market', 'place'],
+          ['វត្តភ្នំ', 'Wat Phnom', 'place'], ['ព្រះបរមរាជវាំង', 'Royal Palace', 'place'], ['អង្គរវត្ត', 'Angkor Wat', 'place'],
+          ['សាលា', 'School', 'place'], ['បាយសាច់ជ្រូក', 'Pork and rice', 'food'], ['នំបញ្ចុក', 'Khmer rice noodles', 'food'],
+          ['សម្លម្ជូរ', 'Sour soup', 'food'], ['អាម៉ុកត្រី', 'Fish amok', 'food'], ['គុយទាវ', 'Kuy teav noodle soup', 'food'],
+          ['ឡុកឡាក់', 'Beef lok lak', 'food'], ['ប្រហុក', 'Prahok, fermented fish', 'food'], ['ចម្រៀងខ្មែរ', 'Khmer song', 'phrase'],
+          ['ខ្ញុំស្រឡាញ់កម្ពុជា', 'I love Cambodia', 'phrase'], ['តម្លៃប៉ុន្មាន', 'How much is it?', 'phrase'],
+        ];
+        const PRESETS = ['sursdey', 'pnom pen', 'bay chrouk', 'kampong cham', 'កំពងចាម', 'num banh chok', 'angkor', 'orkun', 'ចំរៀង'];
+        const CATS = [['all', 'All'], ['city', 'Cities'], ['place', 'Places'], ['food', 'Food'], ['greeting', 'Greetings'], ['phrase', 'Phrases']];
 
-      const PRESETS = [
-        'sursdey',
-        'soursdey',
-        'phnom penh',
-        'pnom pen',
-        'siem reap',
-        'prey veng',
-        'kampong cham',
-        'កំពងចាម',
-        'phsar thmey',
-        'orkun',
-        'bay chrouk',
-        'ចំរៀង',
-        'សស្ស',
-      ];
+        const records = WORDS.map(([km, en, category]) => ({ km, en, category }));
+        const index = createKhmerSearch(records, { keys: [{ name: 'km', weight: 2 }, { name: 'en', weight: 1 }], limit: 30 });
+        let threshold = 0.45;
+        let cat = 'all';
 
-      const records = [...INITIAL_RECORDS];
-      let threshold = 0.45;
-      let activeCategory = 'all';
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+        const q = $('q');
 
-      const searchIndex = createKhmerSearch(records, {
-        keys: [
-          { name: 'km', weight: 2 },
-          { name: 'en', weight: 1 },
-        ],
-        threshold,
-        limit: 20,
-      });
+        $('today').textContent = formatKhmerDate(new Date(), { weekday: true });
 
-      const searchInput = document.getElementById('search-input');
-      const presetsEl = document.getElementById('presets');
-      const pillsEl = document.getElementById('category-pills');
-      const thresholdRange = document.getElementById('threshold-range');
-      const thresholdValue = document.getElementById('threshold-value');
-      const resultsList = document.getElementById('results-list');
-      const badgeCount = document.getElementById('dataset-count-badge');
-
-      const inspPhonetic = document.getElementById('insp-phonetic');
-      const inspSkeleton = document.getElementById('insp-skeleton');
-      const inspLatency = document.getElementById('insp-latency');
-      const inspCount = document.getElementById('insp-count');
-
-      document.getElementById('today-khmer').textContent = formatKhmerDate(new Date(), {
-        weekday: true,
-      });
-
-      PRESETS.forEach((q) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preset-btn khmer';
-        btn.textContent = q;
-        btn.addEventListener('click', () => {
-          searchInput.value = q;
-          runSearch();
+        $('presets').insertAdjacentHTML('beforeend', PRESETS.map((p) => `<button type="button" data-q="${esc(p)}">${esc(p)}</button>`).join(''));
+        $('presets').addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b) { q.value = b.dataset.q; run(); }
         });
-        presetsEl.appendChild(btn);
-      });
 
-      const categories = ['all', 'city', 'food', 'greeting', 'place', 'phrase', 'custom'];
-      function renderCategoryPills() {
-        pillsEl.innerHTML = '';
-        categories.forEach((cat) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `cat-pill ${activeCategory === cat ? 'active' : ''}`;
-          btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
-          btn.addEventListener('click', () => {
-            activeCategory = cat;
-            renderCategoryPills();
-            runSearch();
-          });
-          pillsEl.appendChild(btn);
+        function drawCats() {
+          $('cats').innerHTML = CATS.map(([v, l]) => `<button type="button" data-c="${v}" aria-pressed="${v === cat}">${l}</button>`).join('');
+        }
+        $('cats').addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b) { cat = b.dataset.c; drawCats(); run(); }
         });
-      }
 
-      function escapeHtml(str) {
-        return str
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function runSearch() {
-        const query = searchInput.value;
-        const qPhon = toPhonetic(query);
-        const qSkel = toSkeleton(qPhon);
-
-        inspPhonetic.textContent = qPhon || '—';
-        inspSkeleton.textContent = qSkel || '—';
-        badgeCount.textContent = `${searchIndex.size()} records indexed`;
-
-        if (!query.trim()) {
-          const allFiltered =
-            activeCategory === 'all'
-              ? records
-              : records.filter((r) => r.category === activeCategory);
-          inspLatency.textContent = '0.00 ms';
-          inspCount.textContent = `${allFiltered.length} shown`;
-          renderCards(
-            allFiltered.slice(0, 20).map((item, idx) => ({
-              item,
-              score: 0,
-              refIndex: idx,
-              matchedField: 'km',
-            })),
-            true,
-          );
-          return;
-        }
-
-        const t0 = performance.now();
-        let results = searchIndex.search(query, { threshold, limit: 30 });
-        const elapsed = performance.now() - t0;
-
-        if (activeCategory !== 'all') {
-          results = results.filter((r) => r.item.category === activeCategory);
-        }
-
-        inspLatency.textContent = `${elapsed.toFixed(2)} ms`;
-        inspCount.textContent = `${results.length} found`;
-        renderCards(results.slice(0, 15), false);
-      }
-
-      function renderCards(results, isBrowseMode) {
-        if (results.length === 0) {
-          resultsList.innerHTML =
-            '<div class="empty-state">No matches within current threshold. Try raising the threshold slider.</div>';
-          return;
-        }
-
-        resultsList.innerHTML = results
-          .map((res) => {
-            const phon = toPhonetic(res.item.km);
-            const skel = toSkeleton(phon);
-            const confidence = Math.max(4, Math.round((1 - res.score) * 100));
-            return `
-            <div class="result-card">
-              <div class="result-top">
-                <div>
-                  <span class="result-khmer khmer">${escapeHtml(res.item.km)}</span>
-                  <span class="result-en">${escapeHtml(res.item.en || '')}</span>
-                </div>
-                <span class="result-score mono">${
-                  isBrowseMode ? res.item.category : `score ${res.score.toFixed(3)}`
-                }</span>
-              </div>
-              <div class="score-bar-track">
-                <div class="score-bar-fill" style="width: ${confidence}%"></div>
-              </div>
-              <div class="result-meta mono">
-                <span class="chip">phonetic: ${escapeHtml(phon)}</span>
-                <span class="chip">skeleton: ${escapeHtml(skel)}</span>
-                <span class="chip">category: ${escapeHtml(res.item.category)}</span>
-                ${res.matchedField ? `<span class="chip">field: ${escapeHtml(res.matchedField)}</span>` : ''}
-              </div>
-            </div>`;
-          })
-          .join('');
-      }
-
-      searchInput.addEventListener('input', runSearch);
-      thresholdRange.addEventListener('input', () => {
-        threshold = Number(thresholdRange.value);
-        thresholdValue.textContent = threshold.toFixed(2);
-        runSearch();
-      });
-
-      // Dynamic record creation
-      const newKm = document.getElementById('new-km');
-      const newEn = document.getElementById('new-en');
-      const newCat = document.getElementById('new-cat');
-      const newPhonPreview = document.getElementById('new-phonetic-preview');
-      const newSkelPreview = document.getElementById('new-skeleton-preview');
-
-      newKm.addEventListener('input', () => {
-        const p = toPhonetic(newKm.value);
-        const s = toSkeleton(p);
-        newPhonPreview.textContent = p || '—';
-        newSkelPreview.textContent = s || '—';
-      });
-
-      document.getElementById('add-record-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const km = newKm.value.trim();
-        if (!km) return;
-        const record = {
-          km,
-          en: newEn.value.trim() || 'Custom record',
-          category: newCat.value,
-        };
-        records.unshift(record);
-        searchIndex.add(record);
-        searchInput.value = toPhonetic(km) || km;
-        newKm.value = '';
-        newEn.value = '';
-        newPhonPreview.textContent = '—';
-        newSkelPreview.textContent = '—';
-        runSearch();
-      });
-
-      // 10,000-Record Benchmark
-      const benchBtn = document.getElementById('run-bench-btn');
-      const benchOut = document.getElementById('bench-output');
-
-      benchBtn.addEventListener('click', () => {
-        const seeds = INITIAL_RECORDS.map((r) => r.km);
-        const bulk = Array.from({ length: 10_000 }, (_, i) => ({
-          id: i,
-          km: `${seeds[i % seeds.length]} ${i}`,
-        }));
-
-        const idxStart = performance.now();
-        const benchIndex = createKhmerSearch(bulk, {
-          keys: ['km'],
-          threshold: 0.45,
-          limit: 20,
+        $('th').addEventListener('input', (e) => {
+          threshold = Number(e.target.value);
+          $('th-out').textContent = threshold.toFixed(2);
+          run();
         });
-        const idxMs = performance.now() - idxStart;
+        $('clear').addEventListener('click', () => { q.value = ''; q.focus(); run(); });
+        q.addEventListener('input', run);
 
-        // Warmup
-        benchIndex.search('phnom penh');
+        const CAT_LABEL = Object.fromEntries(CATS);
+        const FIELD_LABEL = { km: 'matched the Khmer', en: 'matched the meaning' };
 
-        const queries = ['sursdey', 'pnom pen', 'bay chrouk', 'កំពងចាម', 'សស្ស'];
-        const rows = [];
-        let worst = 0;
-        let sum = 0;
-
-        for (const q of queries) {
-          const s0 = performance.now();
-          const res = benchIndex.search(q);
-          const dt = performance.now() - s0;
-          if (dt > worst) worst = dt;
-          sum += dt;
-          rows.push({ q, dt, count: res.length, top: res[0]?.item.km ?? '—' });
+        function entryHtml(r, i, browsing) {
+          const ph = toPhonetic(r.item.km);
+          const fit = browsing ? '' : `<div class="fit"><strong>${Math.round((1 - r.score) * 100)}%</strong><small>${esc(FIELD_LABEL[r.matchedField] || '')}</small></div>`;
+          return `<article class="entry${i === 0 && !browsing ? ' top' : ''}">
+            <div class="hw moul">${esc(r.item.km)}</div>
+            <div class="rom">/${esc(ph)}/</div>
+            ${fit}
+            <div class="gloss">${esc(r.item.en)} <span class="cat">${esc(CAT_LABEL[r.item.category] || r.item.category)}</span></div>
+          </article>`;
         }
 
-        const avg = sum / queries.length;
-        const passed = worst < 25;
-
-        benchOut.style.display = 'block';
-        benchOut.innerHTML = `
-          <div class="bench-row"><strong>Indexed 10,000 records</strong><span class="mono">${idxMs.toFixed(1)} ms</span></div>
-          <div class="bench-row"><strong>Average search</strong><span class="mono">${avg.toFixed(2)} ms</span></div>
-          <div class="bench-row"><strong>Worst-case search</strong><span class="mono" style="color:${passed ? '#6ee7b7' : '#fb7185'}">${worst.toFixed(2)} ms (${passed ? 'PASS < 25ms' : 'OVER 25ms'})</span></div>
-          ${rows
-            .map(
-              (r) =>
-                `<div class="bench-row"><span class="khmer">"${escapeHtml(r.q)}" → ${escapeHtml(r.top)}</span><span class="mono">${r.dt.toFixed(2)} ms (${r.count})</span></div>`,
-            )
-            .join('')}
-        `;
-      });
-
-      // NLP & Formatting Inspector
-      const utilInput = document.getElementById('util-input');
-      const utilOutput = document.getElementById('util-output');
-
-      function updateUtilities() {
-        const val = utilInput.value;
-        const norm = normalizeKhmer(val);
-        const clusters = splitClusters(norm, { includeWhitespace: false });
-        const ratio = (khmerRatio(norm) * 100).toFixed(0);
-        const khmerFlag = isKhmer(norm);
-
-        const numericMatch = toArabicDigits(norm).match(/-?\d+(\.\d+)?/);
-        let wordsInfo = '—';
-        let rielInfo = '—';
-        if (numericMatch) {
-          const num = Number(numericMatch[0]);
-          if (Number.isSafeInteger(Math.trunc(num))) {
-            wordsInfo = numberToWords(numericMatch[0]);
-            rielInfo = formatRiel(num, { khmerDigits: true });
+        function drawPicture(query, best) {
+          const ph = toPhonetic(query);
+          const sk = toSkeleton(ph);
+          let html = `<h2>How it heard you</h2>
+            <dl class="heard">
+              <dt>You typed</dt><dd>${esc(query || '—')}</dd>
+              <dt>Sounds like</dt><dd class="ph">${esc(ph || '—')}</dd>
+              <dt>Consonants</dt><dd class="sk">${esc(sk || '—')}</dd>
+            </dl>`;
+          if (best) {
+            const syls = parseKhmerSyllables(normalizeKhmer(best.km).replace(/\s+/g, ''));
+            html += `<div class="match-label">Best match <b class="moul">${esc(best.km)}</b>, syllable by syllable</div>
+              <div class="syls">${syls.map((s) => `
+                <div class="syl ${s.register === 2 ? 'o' : ''}">
+                  <div class="k">${esc(s.raw)}</div>
+                  <div class="p">${esc(s.phonetic)}</div>
+                  <div class="parts"><span><b>${esc(s.onset || '·')}</b>start</span><span><b>${esc(s.vowel || '·')}</b>vowel</span><span><b>${esc(s.coda || '·')}</b>end</span></div>
+                  <div class="ser">${s.register === 2 ? 'O-series' : 'A-series'}</div>
+                </div>`).join('')}</div>
+              <p class="legend"><i style="background:var(--blue)"></i>A-series consonants and <i style="background:var(--red)"></i>O-series consonants give the same vowel sign different sounds: ា reads "a" after ក but "ea" after គ.</p>`;
+          } else {
+            html += `<p class="legend">No match yet. Each Khmer match is split into syllables here.</p>`;
           }
+          $('picture').innerHTML = html;
         }
 
-        utilOutput.innerHTML = `
-          <div class="bench-row"><span>normalizeKhmer()</span><span class="khmer">${escapeHtml(norm)}</span></div>
-          <div class="bench-row"><span>splitClusters()</span><span class="khmer mono">[${clusters.map((c) => escapeHtml(c)).join(' · ')}]</span></div>
-          <div class="bench-row"><span>khmerRatio / isKhmer</span><span class="mono">${ratio}% (${khmerFlag})</span></div>
-          <div class="bench-row"><span>numberToWords()</span><span class="khmer">${escapeHtml(wordsInfo)}</span></div>
-          <div class="bench-row"><span>formatRiel()</span><span class="khmer">${escapeHtml(rielInfo)}</span></div>
-        `;
+        function run() {
+          const query = q.value.trim();
+          const pool = cat === 'all' ? records : records.filter((r) => r.category === cat);
+          if (!query) {
+            $('status-left').innerHTML = `<b>${pool.length}</b> words`;
+            $('status-right').textContent = `${index.size()} in the index`;
+            $('results').innerHTML = pool.map((item, i) => entryHtml({ item }, i, true)).join('');
+            drawPicture('', null);
+            return;
+          }
+          const t0 = performance.now();
+          let res = index.search(query, { threshold });
+          const ms = performance.now() - t0;
+          if (cat !== 'all') res = res.filter((r) => r.item.category === cat);
+          $('status-left').innerHTML = `<b>${res.length}</b> ${res.length === 1 ? 'match' : 'matches'}`;
+          $('status-right').textContent = `${ms.toFixed(2)} ms across ${index.size()} words`;
+          $('results').innerHTML = res.length
+            ? res.slice(0, 15).map((r, i) => entryHtml(r, i, false)).join('')
+            : `<div class="empty"><strong>Nothing close enough.</strong> Raise the tolerance to allow looser matches${cat !== 'all' ? ', or switch the category to All' : ''}.</div>`;
+          drawPicture(query, res[0]?.item ?? null);
+        }
+
+        // Add a word
+        const addKm = $('add-km');
+        addKm.addEventListener('input', () => {
+          const p = toPhonetic(addKm.value);
+          $('add-preview').innerHTML = `Sounds like <em>${esc(p || '—')}</em>${p ? `, consonants ${esc(toSkeleton(p))}` : ''}`;
+        });
+        $('add').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const km = addKm.value.trim();
+          if (!km) return;
+          const rec = { km, en: $('add-en').value.trim() || 'Added by you', category: $('add-cat').value };
+          records.unshift(rec);
+          index.add(rec);
+          addKm.value = '';
+          $('add-en').value = '';
+          $('add-preview').innerHTML = 'Sounds like <em>—</em>';
+          q.value = toPhonetic(km) || km;
+          cat = 'all';
+          drawCats();
+          run();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // Speed check
+        $('bench').addEventListener('click', () => {
+          const seeds = WORDS.map((w) => w[0]);
+          const bulk = Array.from({ length: 10_000 }, (_, i) => ({ km: `${seeds[i % seeds.length]} ${i}` }));
+          const t0 = performance.now();
+          const big = createKhmerSearch(bulk, { keys: ['km'], limit: 20 });
+          const buildMs = performance.now() - t0;
+          big.search('phnom penh');
+          const rows = ['sursdey', 'pnom pen', 'bay chrouk', 'កំពងចាម', 'សស្ស'].map((query) => {
+            const s = performance.now();
+            const r = big.search(query);
+            return [query, performance.now() - s, r[0]?.item.km.split(' ')[0] ?? '—'];
+          });
+          const avg = rows.reduce((a, r) => a + r[1], 0) / rows.length;
+          $('bench-out').innerHTML =
+            `<dt>Build index</dt><dd>${buildMs.toFixed(0)} ms</dd><dt>Average search</dt><dd>${avg.toFixed(1)} ms</dd>` +
+            rows.map(([qq, ms, top]) => `<dt>${esc(qq)}</dt><dd><span class="km">${esc(top)}</span> in ${ms.toFixed(1)} ms</dd>`).join('');
+        });
+
+        // Text tools
+        function tools() {
+          const raw = $('tt').value;
+          const norm = normalizeKhmer(raw);
+          const num = toArabicDigits(norm).match(/-?\d+(\.\d+)?/);
+          let words = '—', riel = '—';
+          if (num) {
+            try { words = numberToWords(num[0]); riel = formatRiel(Number(num[0]), { khmerDigits: true }); } catch { words = 'Too large'; }
+          }
+          const fixed = norm !== raw;
+          $('tt-out').innerHTML = `
+            <dt>Cleaned</dt><dd class="km">${esc(norm || '—')}${fixed ? ' <small style="color:var(--red)">fixed</small>' : ''}</dd>
+            <dt>Clusters</dt><dd class="km">${esc(splitClusters(norm, { includeWhitespace: false }).join(' | ') || '—')}</dd>
+            <dt>Sounds like</dt><dd><em>${esc(toPhonetic(norm) || '—')}</em></dd>
+            <dt>Khmer text</dt><dd>${Math.round(khmerRatio(norm) * 100)}%${isKhmer(norm) ? '' : ', mostly not Khmer'}</dd>
+            <dt>Number in words</dt><dd class="km">${esc(words)}</dd>
+            <dt>As riel</dt><dd class="km">${esc(riel)}</dd>`;
+        }
+        $('tt').addEventListener('input', tools);
+
+        drawCats();
+        run();
+        tools();
       }
-
-      utilInput.addEventListener('input', updateUtilities);
-
-      renderCategoryPills();
-      runSearch();
-      updateUtilities();
     </script>
   </body>
 </html>
