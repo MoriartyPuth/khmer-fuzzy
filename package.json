@@ -1,0 +1,76 @@
+{
+  "name": "khmer-fuzzy",
+  "version": "1.0.0",
+  "description": "Zero-dependency TypeScript library for generalized Khmer language processing and Khmer Phonetic Fuzzy Search.",
+  "keywords": [
+    "khmer",
+    "cambodia",
+    "phonetic",
+    "fuzzy-search",
+    "khmerglish",
+    "unicode",
+    "syllable",
+    "nlp",
+    "typescript"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "import": "./dist/search.js",
+      "require": "./dist/search.cjs"
+    },
+    "./normalizer": {
+      "types": "./dist/normalizer.d.ts",
+      "import": "./dist/normalizer.js",
+      "require": "./dist/normalizer.cjs"
+    },
+    "./syllables": {
+      "types": "./dist/syllables.d.ts",
+      "import": "./dist/syllables.js",
+      "require": "./dist/syllables.cjs"
+    },
+    "./numbers": {
+      "types": "./dist/numbers.d.ts",
+      "import": "./dist/numbers.js",
+      "require": "./dist/numbers.cjs"
+    },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "import": "./dist/calendar.js",
+      "require": "./dist/calendar.cjs"
+    },
+    "./pipeline": {
+      "types": "./dist/pipeline.d.ts",
+      "import": "./dist/pipeline.js",
+      "require": "./dist/pipeline.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "bench": "vitest bench --run"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
