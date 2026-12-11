@@ -1,0 +1,7 @@
+name = "khmer-fuzzy-reader"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+# Sites allowed to use this proxy (comma-separated). Add your live demo's origin here.
+ALLOWED_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,https://moriartyputh.github.io"

@@ -49,9 +49,13 @@ export {
 
 export {
   searchDocument,
+  searchDocuments,
   checkExtractedKhmer,
   type SearchDocumentOptions,
+  type SearchDocumentsOptions,
   type KhmerDocumentHit,
+  type KhmerMultiDocumentHit,
+  type KhmerSearchableDocument,
 } from './document.js';
 
 export { KhmerPipeline, type TextTransform } from './pipeline.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkExtractedKhmer, searchDocument } from '../src/document.js';
+import { checkExtractedKhmer, searchDocument, searchDocuments } from '../src/document.js';
 import { findMatches, highlight } from '../src/match.js';
 import { createKhmerSearch } from '../src/search.js';
 
@@ -104,5 +104,26 @@ describe('checkExtractedKhmer', () => {
   it('flags vowels stored before their consonants', () => expect(checkExtractedKhmer('េខត្ត េសៀមរាប '.repeat(20))).toBe('suspect'));
   it('flags text whose vowel signs and subscripts went missing', () => {
     expect(checkExtractedKhmer('កាលពសបាហមន ខបានធដណរខតសមរាបជាមយគសារ។ យងបានលងបាសាទអងរវត នងបាសាទបាយន។ មនរពទយកាលមតនងបកផនកថម។')).toBe('suspect');
+  });
+});
+
+describe('searchDocuments', () => {
+  const docs = [
+    { name: 'trip.txt', pages: 'យើងបានទៅលេងប្រាសាទអង្គរវត្ត។ ក្រោយមកយើងត្រឡប់ទៅភ្នំពេញវិញ។' },
+    { name: 'notice.pdf', pages: ['ទំព័រទីមួយ។', 'មន្ទីរពេទ្យនៅរាជធានីភ្នំពេញ។'] },
+    { name: 'empty', pages: '' },
+  ];
+
+  it('tags each hit with its document, in document order', () => {
+    const hits = searchDocuments(docs, 'phnom penh');
+    expect(hits.map((h) => [h.document.name, h.documentIndex, h.page])).toEqual([
+      ['trip.txt', 0, 0],
+      ['notice.pdf', 1, 1],
+    ]);
+  });
+
+  it('respects per-document and overall limits', () => {
+    expect(searchDocuments(docs, 'phnom penh', { limit: 1 })).toHaveLength(1);
+    expect(searchDocuments([{ pages: 'ភ្នំពេញ។ ភ្នំពេញ។ ភ្នំពេញ។' }], 'phnom penh', { limitPerDocument: 2 })).toHaveLength(2);
   });
 });

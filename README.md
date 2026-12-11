@@ -2,7 +2,7 @@
 
 Zero-runtime-dependency TypeScript library for **generalized Khmer language processing** and **Khmer Phonetic Fuzzy Search** across Node.js, browsers, Bun, and Deno.
 
-**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Search 174 Khmer words by sound, or open a PDF or Word file and find every place a word appears.
+**[Try the live demo →](https://moriartyputh.github.io/khmer-fuzzy/)** Add PDFs, Word files, slides, spreadsheets, e-books, photos or a news link, and find every place a Khmer word appears, however it's spelled.
 
 ## Features
 
@@ -135,7 +135,20 @@ for (const hit of searchDocument(pdfPages, 'phnom penh')) {
 }
 ```
 
-The demo's *Document search* tab does exactly this, in the browser, without uploading the file.
+To search several documents together, use `searchDocuments`. Each hit carries the document it came from:
+
+```ts
+import { searchDocuments } from 'khmer-fuzzy';
+
+const hits = searchDocuments(
+  [{ name: 'report.pdf', pages: pdfPages }, { name: 'News article', pages: articleText }],
+  'phnom penh',
+);
+hits[0].document.name; // 'report.pdf'
+hits[0].page;          // 0-based page in that document
+```
+
+The demo does exactly this in the browser. It reads PDF, Word, PowerPoint, Excel, OpenDocument, EPUB, HTML, email, subtitles and RTF, and uses OCR (Tesseract) for photos and scanned PDFs. Files never leave the browser.
 
 > **About Khmer PDFs.** Word files and plain text search reliably. Many Khmer PDFs don't: files typed in legacy fonts such as Limon contain Latin letters underneath, and PDFs made from some fonts store vowel signs and subscripts out of order or drop them entirely. `checkExtractedKhmer` detects both so you can warn people instead of silently returning nothing. Scanned PDFs have no text at all and need OCR first.
 
@@ -269,6 +282,7 @@ export async function searchProducts(prisma: any, query: string) {
 - `highlight(text, ranges, { open = '<mark>', close = '</mark>', escapeHtml = true }): string` — Wrap ranges in markers; overlapping ranges merge.
 
 ### Documents (`khmer-fuzzy/document`)
+- `searchDocuments(documents: { pages }[], query, { threshold, limitPerDocument = 200, limit = 1000, sort })` — Search many documents; each hit adds `document` and `documentIndex`.
 - `searchDocument(pages: string | string[], query, { threshold = 0.25, limit = 200, maxPassageLength = 240, sort = 'position' })` — Hits with `page`, `start`, `end`, `score`, `text` and `passage: { text, start, hit, truncatedStart, truncatedEnd }`.
 - `checkExtractedKhmer(text): 'khmer' | 'no-khmer' | 'suspect'` — Spot text pulled from a file that isn't usable Khmer Unicode.
 
@@ -310,4 +324,10 @@ python3 -m http.server 3000
 # Open http://localhost:3000/demo/index.html
 ```
 
-`npm run build:site` builds the public demo into `site/`. Every push to `main` runs the tests and deploys it to GitHub Pages through `.github/workflows/pages.yml`.
+The demo's *Web link* import goes through a small Cloudflare Worker in [`worker/`](worker/), because browsers can't fetch other websites directly. It only serves the demo's own origins, only fetches public http(s) addresses, and caps size and time. Run it locally with:
+
+```bash
+cd worker && npm install && npm run dev   # http://127.0.0.1:8787
+```
+
+`npm run build:site` builds the public demo into `site/`. `.github/workflows/pages.yml` type-checks, tests, builds and deploys it to GitHub Pages when run by hand; set the `READER_PROXY_URL` repository variable to the deployed Worker first.

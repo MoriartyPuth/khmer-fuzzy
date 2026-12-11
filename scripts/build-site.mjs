@@ -1,7 +1,7 @@
 // Builds the public demo site into site/ for GitHub Pages.
-// Run `npm run build` first; this copies the demo and the built library side by side
-// and points the demo's imports at the copies.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+// Run `npm run build` first. Set READER_PROXY_URL to the deployed Cloudflare Worker
+// (e.g. https://khmer-fuzzy-reader.<you>.workers.dev) so web-link import works online.
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,12 @@ if (!existsSync(lib)) {
   process.exit(1);
 }
 
+const proxy = process.env.READER_PROXY_URL?.replace(/\/+$/, '');
+if (proxy && !/^https:\/\//.test(proxy)) {
+  console.error('READER_PROXY_URL must be an https:// address.');
+  process.exit(1);
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'samples'), { recursive: true });
 
@@ -21,6 +27,7 @@ const swaps = [
   ["from '../dist/index.js'", "from './khmer-fuzzy.js'"],
   ['href="../tests/fixtures/', 'href="./samples/'],
 ];
+if (proxy) swaps.push(["const READER_PROXY = 'http://127.0.0.1:8787';", `const READER_PROXY = '${proxy}';`]);
 for (const [from, to] of swaps) {
   if (!html.includes(from)) {
     console.error(`demo/index.html no longer contains ${from}; update scripts/build-site.mjs.`);
@@ -29,10 +36,9 @@ for (const [from, to] of swaps) {
   html = html.split(from).join(to);
 }
 writeFileSync(join(out, 'index.html'), html);
-cpSync(join(root, 'demo', 'words.js'), join(out, 'words.js'));
 cpSync(lib, join(out, 'khmer-fuzzy.js'));
 for (const f of ['sample-khmer.docx', 'sample-khmer.pdf']) {
   cpSync(join(root, 'tests', 'fixtures', f), join(out, 'samples', f));
 }
 writeFileSync(join(out, '.nojekyll'), '');
-console.log('Built site/ (index.html, words.js, khmer-fuzzy.js, samples/)');
+console.log(`Built site/ with web-link import via ${proxy ?? 'http://127.0.0.1:8787 (local Worker; set READER_PROXY_URL for production)'}`);

@@ -1,8 +1,9 @@
 name: Deploy demo site
 
+# Manual only for now: run it from the Actions tab (or `gh workflow run pages.yml`)
+# when the site is ready to go live. Set the READER_PROXY_URL repository variable
+# to the deployed Worker's address first.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:site
+        env:
+          READER_PROXY_URL: ${{ vars.READER_PROXY_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -95,6 +95,57 @@ export function searchDocument(
   return limit >= 0 ? hits.slice(0, limit) : hits;
 }
 
+/** A document for `searchDocuments`: one string, or one string per page. */
+export interface KhmerSearchableDocument {
+  pages: string | readonly string[];
+}
+
+/** A hit from `searchDocuments`, tagged with the document it came from. */
+export interface KhmerMultiDocumentHit<D> extends KhmerDocumentHit {
+  /** The document object you passed in. */
+  document: D;
+  /** Its position in the array you passed in. */
+  documentIndex: number;
+}
+
+export interface SearchDocumentsOptions extends Omit<SearchDocumentOptions, 'limit'> {
+  /** Maximum hits per document. Default: `200`. */
+  limitPerDocument?: number;
+  /** Maximum hits overall. Default: `1000`. */
+  limit?: number;
+}
+
+/**
+ * Search several documents at once. Hits come back in document order (or best first
+ * with `sort: 'score'`), each tagged with its `document` and `documentIndex`, so you can
+ * group results by file, article or source.
+ *
+ * @example
+ * const hits = searchDocuments(
+ *   [{ name: 'report.pdf', pages: pdfPages }, { name: 'News article', pages: articleText }],
+ *   'phnom penh',
+ * );
+ * hits[0].document.name   // 'report.pdf'
+ */
+export function searchDocuments<D extends KhmerSearchableDocument>(
+  documents: readonly D[],
+  query: string,
+  options: SearchDocumentsOptions = {},
+): KhmerMultiDocumentHit<D>[] {
+  const { limitPerDocument = 200, limit = 1000, sort = 'position', ...rest } = options;
+  const hits: KhmerMultiDocumentHit<D>[] = [];
+  for (let d = 0; d < documents.length; d++) {
+    const document = documents[d]!;
+    for (const hit of searchDocument(document.pages, query, { ...rest, limit: limitPerDocument })) {
+      hits.push({ ...hit, document, documentIndex: d });
+    }
+  }
+  if (sort === 'score') {
+    hits.sort((a, b) => a.score - b.score || a.documentIndex - b.documentIndex || a.page - b.page || a.start - b.start);
+  }
+  return limit >= 0 ? hits.slice(0, limit) : hits;
+}
+
 /**
  * Rough check that text pulled out of a file is real Khmer Unicode. Many Khmer PDFs use
  * legacy fonts (e.g. Limon) or store glyphs in drawing order, so their extracted text is
